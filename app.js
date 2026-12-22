@@ -60,7 +60,8 @@
   const DEFAULT_FORM = {
     track: 'csat', naesinDur: '4weeks', grade: 'high2', platforms: ['megastudy'],
     grades: { korean: 1, math: 3, english: 4, social: 5, science: 3 },
-    strong: [], weak: [], weekdayHours: 10, weekendHours: 10, academyDays: []
+    strong: [], weak: [], weekdayHours: 10, weekendHours: 10, academyDays: [],
+    selectedTeachers: {}, selectedPlatformTrack: {}
   };
 
   /* 예시 프리셋 — 제목·path·expected_hours는 DB.ui_flow.example_presets, 폼 값은 여기 매핑 */
@@ -561,7 +562,7 @@
   // 1년 커리큘럼(4분기 × 최대 12주 슬롯)을 순서대로 시뮬레이션해
   // 각 주 슬롯이 어떤 강좌의 몇 강~몇 강인지 계산한다.
   function simulateCourseYear(subj, platformKey) {
-    const platform = platformKey || koreanPlanPlatform();
+    const platform = platformKey || planPlatformFor(subj);
     if (!platform || platform === 'live' || platform === 'self') return null;
     const f = state.form;
     const qs = DB.csat_year_roadmap.quarters || [];
@@ -569,7 +570,10 @@
     const map = subjCourseMap(subj, platform);
     const plans = subjCoursePlans(subj, platform);
     const chipId = subjChipId(subj);
-    const plan = plans[chipId] || plans.low || plans.unknown || {};
+    // v5: 이 과목에서 직접 고른 선생님이 있으면 그 선생님의 실측 강좌만으로 짠 1년 플랜을 쓴다
+    const sel = selectedTeacherOf(subj);
+    const tPlan = (sel && sel.kind === 'teacher' && sel.platform === platform) ? teacherPlanFor(subj, platform, sel.instructor) : null;
+    const plan = tPlan || plans[chipId] || plans.low || plans.unknown || {};
     const queue = [];
     const slots = {};
     let ci = 0, next = 1;
@@ -598,7 +602,7 @@
         slots[gslot] = { gslot, qid: q.id, info, hours: h, byDay, days };
       });
     });
-    return { subj, platform, chipId, style: plan.style || 'course', label: plan.label || '', queue, slots };
+    return { subj, platform, chipId, style: plan.style || 'course', label: plan.label || '', teacher: plan.teacher || null, queue, slots };
   }
   function courseSlotSegs(slot) {
     const uniq = [];
@@ -618,7 +622,7 @@
     return bands ? (bands[band] || bands.mid) : null;
   }
   function courseNow(subj, platform) {
-    const p = platform || koreanPlanPlatform();
+    const p = platform || planPlatformFor(subj);
     if (!p) return null;
     const ctx = courseWeekContext();
     const h = subjHoursAtPhase(subj, PHASE_BY_SUB[ctx.sp.id]);
@@ -696,7 +700,7 @@
   }
 
   function courseDayText(subj, day) {
-    const platform = koreanPlanPlatform();
+    const platform = planPlatformFor(subj);
     if (!platform) return null;
     const ctx = courseWeekContext();
     const qid = ctx.q.id;
@@ -772,7 +776,7 @@
     return `${prefix}${pick}`;
   }
   function courseSlotSummaryLines(subj, qid, localSlot, tag) {
-    const platform = koreanPlanPlatform();
+    const platform = planPlatformFor(subj);
     if (!platform) return '';
     const q = $quarterById(qid);
     if (!q) return '';
@@ -806,7 +810,7 @@
     return `<span class="hb-kor" data-testid="hb-${subj}-${qid}">${tagHTML}<b>${esc(label)}</b> <span class="hb-kor-sub">하루 ${fmt1(h)}h${esc(rotText)}</span></span>`;
   }
   function courseWeekSummary(subj) {
-    const platform = koreanPlanPlatform();
+    const platform = planPlatformFor(subj);
     if (!platform) return null;
     const now = courseNow(subj, platform);
     if (!now) return null;
@@ -829,6 +833,12 @@
       text = `교재·기출 ${unit} ${now.perDay}개/일 · 1주 ${now.weekly}${unit} (1${unit} 45분 가정) · 하루 ${fmt1(now.hours)}h${rotTag}`;
     }
     if ((platformsOf(state.form) || []).length > 1) text = `[${KOR_TAG[platform]} 기준] ${text}`;
+    {
+      const selT = selectedTeacherOf(subj);
+      if (selT && selT.kind === 'teacher') text = `[선택 ${selT.instructor}] ${text}`;
+      else if (selT && selT.kind === 'live') text = `[선택 ${selT.instructor}] ${text}`;
+      else if (selT && selT.kind === 'self') text = `[선택 독학 교재 트랙] ${text}`;
+    }
     if (ctx.dbl) {
       if (platform === 'live') text += ` · 2회전: 현강 ${ctx.localSlot2}회차`;
       else if (platform === 'self') text += ` · 2회전: 같은 ${SELF_UNIT[subj].unit} 수로 1회독 더`;
@@ -842,24 +852,26 @@
     return { subj, platform, now, text };
   }
   function courseRoadmapSnippet(subj) {
-    const p = koreanPlanPlatform();
+    const p = planPlatformFor(subj);
     if (!p) return '';
     const now = courseNow(subj, p);
     if (!now) return '';
+    const sel = selectedTeacherOf(subj);
+    const pick = sel ? (sel.kind === 'teacher' ? `[선택 ${sel.instructor}] ` : `[선택 ${sel.kind === 'live' ? sel.instructor : '독학 교재 트랙'}] `) : '';
     const rotTag = now.rotDays && now.rotDays.length ? ` · 격일(${now.rotDays.join('·')})` : '';
     if (now.kind === 'course') {
       const it = now.items[0];
       const extra = now.items.length > 1 ? ` 외 ${now.items.length - 1}강좌` : '';
-      return `[${KOR_TAG[p]}] ${it.course.name}${extra} · 총 ${it.course.lectures_total}강 · 하루 ${it.perDay}강 · ${it.course.basis}${rotTag}`;
+      return `${pick}[${KOR_TAG[p]}] ${it.course.name}${extra} · 총 ${it.course.lectures_total}강 · 하루 ${it.perDay}강 · ${it.course.basis}${rotTag}`;
     }
     if (now.kind === 'units') {
       const isWeak = now.style === 'units_plus';
-      if (now.style === 'units' || isWeak) return `[${KOR_TAG[p]}] ${isWeak ? '기출·실모 회차 + 약점 보강' : '인강 스킵 — 기출·EBS·실모 회차'} · 하루 ${fmt1(now.hours)}h`;
-      return `[${KOR_TAG[p]}] 기출·복습 병행 · 하루 ${fmt1(now.hours)}h`;
+      if (now.style === 'units' || isWeak) return `${pick}[${KOR_TAG[p]}] ${isWeak ? '기출·실모 회차 + 약점 보강' : '인강 스킵 — 기출·EBS·실모 회차'} · 하루 ${fmt1(now.hours)}h`;
+      return `${pick}[${KOR_TAG[p]}] 기출·복습 병행 · 하루 ${fmt1(now.hours)}h`;
     }
-    if (now.kind === 'live') return `[현강 라이브] ${now.slot}회차 · 주 1회 수업 · 하루 ${fmt1(now.hours)}h`;
+    if (now.kind === 'live') return `${pick}[현강 라이브] ${now.slot}회차 · 주 1회 수업 · 하루 ${fmt1(now.hours)}h`;
     const unit = SELF_UNIT[subj].unit;
-    return `[독학] ${unit} ${now.perDay}개/일 · 1주 ${now.weekly}${unit} · 하루 ${fmt1(now.hours)}h`;
+    return `${pick}[독학] ${unit} ${now.perDay}개/일 · 1주 ${now.weekly}${unit} · 하루 ${fmt1(now.hours)}h`;
   }
   function courseBandPlanHTML(subj, platform, band) {
     if (platform !== 'megastudy' && platform !== 'mimac') return '';
@@ -945,6 +957,496 @@
     return `<div class="ss-kor ${plats.length > 1 ? 'multi' : ''}" data-testid="${subj === 'korean' ? 'step-kor-courses' : 'step-kor-courses-' + esc(subj)}">${blocks}</div>`;
   }
 
+  /* =========================================================
+     v5 — 선생님별 실측 커리큘럼 카드 · 직접 선택
+     - 강좌명·총 강수·평균 시간은 curriculum_db.json의
+       single_platform_curriculums.*.subjects.*.course_lectures.courses
+       (메가스터디·대성마이맥 공식 강좌 페이지 실측 203개)만 그대로 사용한다.
+     - 선택 저장: state.form.selectedTeachers[subject] = "platform|선생님"
+       (selectedPlatformTrack[subject]에 {platform, instructor}로 미러링)
+     - 플랫폼은 전 과목 일괄 선택(platform 화면), 선생님은 과목별 선택.
+     ========================================================= */
+  const TEACHER_DESC = {
+    /* ---- 국어 · 메가스터디 ---- */
+    '강민철': '기출 분석 [독서]·[문학]·[화·작·언] 3부작을 축으로 새기분까지 밀어붙이는 기출 중심 커리. 강의를 듣고 끝내지 않고 지문에 기준을 남기는 학생에게 맞아. 5등급 이하가 바로 들어가면 강의만 듣고 끝나니 금지.',
+    '김동욱': '수국김 → 반응 SWITCH ON → CHECKMATE로 입문부터 기출 체화까지 태우는 중위권 상승 커리. 독해 태도를 잡고 싶은 3~4등급과 노베 입구로 맞아. 수국김을 건너뛰고 CHECKMATE부터 듣지는 마.',
+    '김상훈': 'UNESKO + α [독서]·[산문]·[운문]을 5강씩으로 끊어 문학·독서 약점만 짧게 긁는 특강형. 문학이 발목을 잡는 1~2등급 보강용으로 맞아. 풀커리 대신 쓰는 카드라 노베가 이걸로 시작하면 안 돼.',
+    '박석준': '기출 시작 [독·작]·[문학]·[화·언]으로 기출을 처음부터 제대로 손대는 입문 기출 커리. 기출을 한 번도 제대로 돌리지 않은 3~5등급에게 맞아. 1등급이 다시 들을 필요는 없어.',
+    '윤지영': '수능개념구축 독서(현장압축ver.) 12강으로 개념 구멍만 압축해서 메우는 단강. 독서 개념이 비어 있는 5등급 이하 입구로 맞아. 이거 하나로 국어 전체를 덮으려 하면 안 돼.',
+    /* ---- 국어 · 대성마이맥 ---- */
+    '김승리': '올오카 Origin → Frame → T.1.M을 1년 축으로 가는 행동 강령형 독해 커리. 독해 틀을 하나로 고정하고 싶은 2~4등급에게 맞아. 강령만 외우고 지문에 안 적용하면 소용없어. 평균 강의시간이 표시되지 않아 페이스는 45분 가정으로 계산해.',
+    '홍지운': '구원의 서막 문해(3강)·문학(4강)·언어(6강)로 국어 입구만 짧게 쓸어주는 입문 커리. 노베가 올오카로 직행하기 전에 문해·문학·언어 감각을 붙이는 데 맞아. 단독으로 1년을 덮는 카드는 아니야.',
+    /* ---- 수학 · 메가스터디 ---- */
+    '현우진': 'NOBAE·시발점으로 기초부터 세우고 수분감·뉴런·드릴제로로 이어지는 메가 대표 풀커리. 개념을 끝낸 뒤 실전 개념과 기출 4점을 정복하려는 1~3등급에게 맞아. 5등급 이하가 뉴런·드릴부터 직행하면 3월에 접어.',
+    '김기현': 'FOUNDATION·KICK-OFF → IDEA → 기출생각집 4점으로 쌓는 개념·기출 커리. 조건 해석을 통째로 체화하고 싶은 2~4등급에게 맞아. 1등급이 기초 강좌부터 다시 타면 시간 낭비야.',
+    '민동휘': 'FOLLOW·RUNUP → 동휘보감 기출시작·기출완성으로 대수 단원을 차근차근 밀어주는 커리. 대수 기초가 흔들리는 3~4등급에게 맞아. 대수만 담고 있어 미적분·확률과통계는 다른 교재와 병행해야 해.',
+    '엄소연': 'MONO → TRI → 닷제로백으로 대수 단원을 개념·적용·N제까지 3단으로 끊는 커리. 대수 개념은 있는데 문제에서 막히는 2~3등급에게 맞아. 대수 전용이라 다른 단원은 따로 챙겨야 해.',
+    '김성은': '시작하는 불꽃개념 → 무불개 → 시작하는 기출100제로 대수 입구를 밟는 커리. 대수 개념이 처음인 4~5등급에게 맞아. 대수만 담고 있어서 미적분·확률과통계는 별도 계획이 필요해.',
+    /* ---- 수학 · 대성마이맥 ---- */
+    '한석원': '알파테크닉 → 생각의질서로 교과서적인 정석 풀이를 밀어주는 커리. 풀이를 정석으로 세우고 싶은 1~3등급에게 맞아. 진도가 느린 편이라 마감 페이스를 먼저 재야 해.',
+    '이미지': '세젤쉬 → 미친개념으로 개념을 친절하게 설명하는 대성 개념 라인. 개념 설명이 필요한 3~5등급에게 맞아. 강좌 수가 많아 셋을 다 챙기면 진도가 밀려.',
+    '정병호': 'Ace Of Base → 기출 마그마로 수식·논리 중심으로 밀어붙이는 커리. 계산·논리를 실전 단계로 올리고 싶은 1~2등급에게 맞아. 개념이 비어 있으면 받아치기 힘들어.',
+    '정상모': 'Reborn·NEW All in One → NEW 기출력, 그리고 첫수학 공통수학1·2까지 있는 커리. 약점 단원을 집중 보완하려는 2~4등급에게 맞아. 강좌가 11개라 다 들으려면 1년 계획이 있어야 해.',
+    '차영진': '첫 수 개념 → 수읽기로 개념 뒤에 문제 읽는 법까지 붙이는 커리. 4~5등급이 개념을 다시 세울 때 맞아. 수읽기는 80강씩이라 시간 배분을 크게 잡아먹어.',
+    '주예지': '오픈런 공통수학1·레디 → 오픈런으로 공통수학·대수·미적분Ⅰ·확률과통계를 천천히 밟는 노베용 커리. 중학 수학부터 다시 세워야 하는 5등급 이하에게 맞아. 진도가 느리니 조급해하지 마.',
+    '손승연': '손바닥 → 절대개념 [손절]로 대수만 짧게 떼는 단기 개념 커리. 대수 한 단원이 급한 학생에게 맞아. 수능 범위 전체를 덮는 커리는 아니라 보조용으로 써야 해.',
+    /* ---- 영어 · 메가스터디 ---- */
+    '김지영': 'V 올인원·베이직 → V 단어로 어휘·구문을 한 번에 잡는 커리. 2등급 경계에서 어휘·구문을 유지하고 싶은 학생에게 맞아. 이거만 들으면 유형·실모 감각이 부족해질 수 있어서 주간 실모는 따로 돌려.',
+    '김기철': 'NO BASE 문장 해석 끝내기 → 문장 해석의 완성으로 문장 뼈대부터 세우는 구문 커리. 문장이 잘 안 읽히는 3~5등급에게 맞아. 독해 유형 강좌는 따로 없으니 기출·유형서를 병행해야 해.',
+    '또선생': 'VOCA → 구문 → 점진적 독해 → 매뉴얼 코어·주제/제목·순서/삽입·빈칸까지 8개 강좌로 촘촘하게 이어지는 커리. 어휘·구문·유형을 한 줄로 밟고 싶은 3~4등급에게 맞아. VOCA는 6분짜리 짧은 강이라 매일 루틴으로 소화해야 해.',
+    '오렌지': 'OST·VOCAful·G.PT → REMASTER 수능 독해로 어휘에서 독해까지 올라가는 커리. 기출 독해를 처음 돌리는 2~4등급에게 맞아. 실전 모의·파이널은 따로 챙겨야 해.',
+    '김선덕': '읽 → 해석학 기본·해석학 → 도슨트로 읽고 해석하는 힘에 집중하는 커리. 긴 문장 해석이 약한 2~4등급에게 맞아. 유형별 문제 풀이는 실모로 직접 보완해야 해.',
+    /* ---- 영어 · 대성마이맥 ---- */
+    '이명학': '일리 → Syntax 1.0 → R`gorithm → Read N` Logic → 수능루틴으로 이어지는 구문·독해 풀커리. 구문에서 문제 해결력까지 한 줄로 올리고 싶은 1~4등급에게 맞아. 일리부터 다 들으면 진도가 길어지니 등급에 따라 입구를 조절해.',
+    '션티': 'KISSTART·KISSAVE·Frequency·ABPS VOCA로 어휘·구문·독해를 반복하는 커리. 매일 루틴과 반복 암기를 지킬 수 있는 학생에게 맞아. KISSAVE 18강·매달 KISS 100강처럼 분량이 커서 루틴을 못 지키면 밀려.',
+    '이영수': '0 gram & 0 voca → 유베 가는 길 → 구문 20수 Air로 어휘·문법·구문을 차근차근 밟는 커리. 노베·4~5등급이 입구로 타기 좋아. 상위 등급에겐 진도가 느릴 수 있어.',
+    '하지웅': 'Pre 구문 시그널 → 구문 시그널 → Reading Base로 구문부터 지문 읽기까지 가는 커리. 구문이 처음인 4~5등급에게 맞아. 강좌 수가 적어 1년 전체를 맡기기엔 양이 적어.',
+    '고연승': 'Surfing Starter → Consensus → Push-Up [기본편]으로 어휘·개념·유형을 쌓는 커리. 3~4등급이 기초를 단단히 하고 싶을 때 맞아. 상위 등급용 파이널 강좌는 없어.',
+    /* ---- 통합사회 · 메가스터디 ---- */
+    '최적': '과학적 통합사회의 시작 → SKILLER 개념완성으로 구조화·도식화를 밀어주는 통사 대표 커리. 개념을 도식으로 정리해 기출·N제로 넘어가려는 1~3등급에게 맞아. 5등급 이하가 이걸로 바로 시작하면 개념이 남지 않아.',
+    '이다지': '핵심테마7 다지기 → 이다지도 끌리는 통합사회 개념완성으로 핵심 테마부터 잡는 커리. 개념 뼈대를 친절하게 잡아야 하는 2~4등급에게 맞아. 문제 풀이·N제는 따로 붙여야 해.',
+    '어준규&이기상': '이것이 시작이다 → 이것이 진짜 개념이다로 융합형 개념을 밟는 커리. 3~4등급이 융합형을 보완할 때 맞아. 두 강좌가 28~36강이라 개념을 돌린 뒤 기출을 별도로 이어야 해.',
+    '윤성훈': '불후의 명강 개념완성 → 명불허전 N제특강으로 개념과 변별 단원 N제를 한 번에 가는 커리. 1~2등급이 N제로 변별 단원을 잡을 때 맞아. 노베가 바로 들어가면 개념이 얇아져.',
+    '김종익': '잘 생긴 개념완성(42강) → 스피드 33한 개념(28강)으로 개념을 한 번에 정리하는 커리. 3~4등급이 개념 강좌 1회독을 돌릴 때 맞아. 스피드 33한 개념은 15분 짧은 강이라 복습 없이 넘기면 휘발돼.',
+    'NEXtUS': 'NEXtUS 개념완성 TRIIINITY → 기초 특강_경제로 개념을 훑고 경제 특강까지 붙이는 커리. 5등급 이하가 입문으로 쓰기 좋아. 기초 특강은 경제만 다뤄서 나머지 단원은 개념완성에 기대야 해.',
+    /* ---- 통합사회 · 대성마이맥 ---- */
+    '임정환': 'LIM IT 통합사회(스튜디오 ver.) 50강으로 개념을 한 바퀴 도는 커리. 개념을 한 번에 정리하는 입문·중위권에게 맞아. 강좌가 개념 하나라 심화·문제는 따로 붙여야 해.',
+    '최여름': 'BLZA SUMMER 1 개념편 → 2 기출편으로 개념과 기출을 같은 순서로 붙이는 커리. 3~4등급이 개념 뒤에 바로 기출을 밀고 싶을 때 맞아. 2 기출편을 개념 없이 단독으로 듣지 마.',
+    '최성주': '개념 SOS → 문제포착 → 통린이 구조대로 개념·문제·보충을 3단으로 챙기는 커리. 개념이 흔들리면서 문제 적용이 안 되는 3~5등급에게 맞아. 강좌가 3개라 셋 다 돌리면 양이 꽤 돼.',
+    '안현준': '수능 통합사회, 첫맛 35강으로 처음 맛보는 입문 커리. 통합사회를 처음 시작하는 노베에게 맞아. 이거 하나로는 기출·N제까지 못 가니 다음 강의를 꼭 이어야 해.',
+    '혁명': '22개정 통합사회 1·2 개념혁명(29강·57강)으로 개념에 집중하는 커리. 개념을 꼼꼼하게 다지고 싶은 3~5등급에게 맞아. 강의 수가 많아 기출·N제와 병행 페이스를 정해야 해.',
+    '손고운': 'SET-UP 통합사회 → TRINITY 통합사회로 개념 입문부터 완성까지 가는 커리. 5등급 이하가 입구를 잡을 때 맞아. TRINITY 50강 이후 문제 풀이는 별도로 붙여야 해.',
+    /* ---- 통합과학 · 메가스터디 ---- */
+    '배기범': 'AXIS 기본개념 → 기범적 출제N Vol.1 → 기범적 사고로 개념 뒤 N제까지 붙이는 커리. 1~2등급이 개념 1회독 뒤 변별 단원을 잡을 때 맞아. 노베가 바로 들어가면 개념 강도가 세.',
+    '한종철': 'BRIDGE → PRIMER → SPARK로 개념을 여러 겹으로 쌓는 커리. 2~4등급이 자료 해석을 올릴 때 맞아. PRIMER 70강·SPARK 20강이라 개념만으로도 분량이 꽤 돼.',
+    '장풍': 'ZPedia 기본개념 → 압축개념 → ZPattern N제 → BUILD UP 모의고사로 개념·N제·모의까지 한 줄로 가는 커리. 개념이 처음인 3~5등급에게 맞아. BUILD UP 모의는 5강뿐이라 실전 감각은 부족할 수 있어.',
+    '고석용': '베테랑의 개념완성 60강으로 통합과학 개념을 한 번에 정리하는 커리. 3~4등급이 개념 1회독을 돌릴 때 맞아. 이 강좌 하나만 있어서 기출·N제는 따로 붙여야 해.',
+    '정훈구&백호': 'J&B 마스터 개념완성(80강) → 스피드 개념완성(50강)으로 개념을 두 가지 속도로 정리하는 커리. 3~5등급이 처음 배울 때 맞아. 두 강의를 다 들으면 분량이 커서 하나로 집중해.',
+    '강민웅': 'STARTER PACK → BOOSTER PACK → SPEED PACK로 개념·실전을 3단으로 끊는 커리. 2~4등급이 개념 뒤 실전으로 올릴 때 맞아. PACK이 3개라 마감 페이스를 미리 잡아야 해.',
+    '박지향': '박지향의 개념끝장 56강으로 개념을 끝까지 밀어붙이는 단강 커리. 개념을 한 번에 끝내고 싶은 3~5등급에게 맞아. 이거 하나면 끝이 아니라 기출·N제를 따로 붙여야 해.',
+    '정우정': '비긴 개념편 45강으로 통합과학을 처음부터 시작하는 입문 커리. 5등급 이하·노베가 용어부터 잡을 때 맞아. 개념편 하나라 문제 풀이는 별도 커리가 필요해.',
+    '함석진': '겨울방학 4대 주제 정복 9강으로 방학 동안 주제만 짧게 훑는 커리. 겨울방학에 감만 잡고 싶은 5등급 이하에게 맞아. 9강이라 1년을 이걸로 덮을 수는 없어.',
+    /* ---- 통합과학 · 대성마이맥 ---- */
+    '홍준용': 'The GUIDANCE 80강으로 개념을 한 번에 정리하는 커리. 1~2등급이 개념을 빠르게 끝내고 체화·실전으로 갈 때 맞아. 강좌가 하나라 N제·실모는 따로 붙여야 해.',
+    '이훈식': '개념 테크트리 → 개념 테크트리×기출 테크트리로 개념과 기출을 한 번에 밟는 커리. 2~4등급이 자료 해석을 올릴 때 맞아. 개념 60강 + 기출 100강이라 분량이 커서 페이스를 정해야 해.',
+    '방인혁': 'The Fundamentals 70강으로 개념완성을 밀어주는 커리. 3~4등급이 개념 1회독을 돌릴 때 맞아. 개념 하나라 기출·도식 강좌를 따로 붙여야 해.',
+    '엄기은': 'WORD : 단어가 읽힌다(154강) → CONTEXT : 개념이 읽힌다(80강)로 단어부터 개념까지 밟는 커리. 5등급 이하가 용어·문장부터 잡을 때 맞아. WORD 154강은 분량이 커서 페이스를 현실적으로 잡아야 해.',
+    '김태영': '통과몰입 개념완성 50강으로 개념에 몰입시키는 커리. 5등급 이하가 개념 입구로 쓰기 좋아. 개념 하나라 기출·모의는 따로 챙겨야 해.',
+    '신영철': 'BACKBONE(78강) → BACKBONE TRAINING(40강)으로 개념과 훈련을 2단으로 붙이는 커리. 노베가 개념·적용을 같이 가져가고 싶을 때 맞아. 118강이라 1년 페이스를 미리 짜야 해.',
+    '정성태': 'Visual Schema 개념완성 → Visual Schema 기출의 도식으로 개념을 도식화해 기출에 그대로 붙이는 커리. 3~4등급이 자료 해석을 도식으로 잡을 때 맞아. 개념 없이 기출의 도식부터 듣지 마.',
+    '정석준': '생각 SEASON ZERO → ENCODE 기본개념 → CROSS OUT 심화개념으로 감각·개념·심화를 3단으로 끊는 커리. 3~5등급이 개념을 처음부터 밟을 때 맞아. SEASON ZERO 15강은 입구용이라 개념완성 대체가 아니야.'
+  };
+
+  /* DB 등록순이 곧 커리 순서가 아닌 선생님만 공식 라벨·트랙 순서대로 정렬 */
+  const TEACHER_COURSE_ORDER = {
+    '한종철': ['hjc_bridge', 'hjc_primer', 'hjc_spark'],
+    '정석준': ['jsj_zero', 'jsj_encode', 'jsj_crossout'],
+    '어준규&이기상': ['aj_start', 'aj_concept'],
+    '주예지': ['jyj_openrun_gong1', 'jyj_openrun_dae', 'jyj_ready_dae', 'jyj_ready_mi', 'jyj_ready_hw']
+  };
+
+  function parseTeacherKey(key) {
+    const s = String(key || '');
+    const i = s.indexOf('|');
+    if (i <= 0) return null;
+    return { platform: s.slice(0, i), instructor: s.slice(i + 1) };
+  }
+  function teacherKeyOf(platform, instructor) { return platform + '|' + instructor; }
+
+  function teacherListFor(subj, platform) {
+    if (platform !== 'megastudy' && platform !== 'mimac') return [];
+    const d = subjCourseData(subj, platform);
+    const out = [];
+    const by = {};
+    ((d && d.courses) || []).forEach((c) => {
+      if (!by[c.instructor]) {
+        by[c.instructor] = { platform, instructor: c.instructor, courses: [] };
+        out.push(by[c.instructor]);
+      }
+      by[c.instructor].courses.push(c);
+    });
+    out.forEach((t) => {
+      const ord = TEACHER_COURSE_ORDER[t.instructor];
+      if (!ord) return;
+      const rank = (c) => { const i = ord.indexOf(c.id); return i < 0 ? 999 : i; };
+      t.courses.sort((a, b) => rank(a) - rank(b));
+    });
+    return out;
+  }
+
+  function teacherOrderText(courses) {
+    const shorts = courses.map((c) => c.short || c.name);
+    const dedup = shorts.filter((s, i) => {
+      const bare = s.replace(/\s*\(\d{4}\)\s*$/, '').trim();
+      return !(bare !== s && shorts.indexOf(bare) >= 0 && shorts.indexOf(bare) !== i);
+    });
+    return dedup.join(' → ');
+  }
+
+  /* 현재 등급·세부 상태(칩) 기준 선생님 추천 순위 — 1순위를 맨 위에 둔다 */
+  function teacherRanking(subj, platform, chip) {
+    const teachers = teacherListFor(subj, platform);
+    const names = teachers.map((t) => t.instructor);
+    const score = {};
+    names.forEach((n) => { score[n] = 0; });
+    const plans = subjCoursePlans(subj, platform);
+    const map = subjCourseMap(subj, platform);
+    const plan = (plans && chip && plans[chip.id]) || null;
+    const planIns = [];
+    if (plan) {
+      ['Q1', 'Q2', 'Q3', 'Q4'].forEach((qid) => {
+        ((plan.quarters || {})[qid] || []).forEach((id) => {
+          const c = map[id];
+          if (c && names.indexOf(c.instructor) >= 0 && planIns.indexOf(c.instructor) < 0) planIns.push(c.instructor);
+        });
+      });
+    }
+    planIns.forEach((n, i) => { score[n] += 100 - i * 10; });
+    const pc = DB.single_platform_curriculums[platform];
+    const bandObj = (pc && pc.subjects && pc.subjects[subj] && pc.subjects[subj].bands && pc.subjects[subj].bands[chip.band]) || {};
+    String(bandObj.instructor || '').replace(/\([^)]*\)/g, '').split('/').forEach((raw, i) => {
+      const n = raw.trim();
+      if (!n) return;
+      const hit = names.find((x) => x === n || x.indexOf(n) >= 0 || n.indexOf(x) >= 0);
+      if (hit) score[hit] += 60 - i * 5;
+    });
+    const hint = (chip.platform_hint && chip.platform_hint[platform]) || '';
+    names.forEach((n) => { if (hint.indexOf(n) >= 0) score[n] += 30; });
+    const label = (plan && plan.label) || '';
+    names.forEach((n) => { if (label.indexOf(n) >= 0) score[n] += 20; });
+    return teachers.map((t, i) => ({ platform, instructor: t.instructor, courses: t.courses, score: score[t.instructor] || 0, idx: i }))
+      .sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
+  }
+
+  function selectedTeacherOf(subj) {
+    const raw = state.form && state.form.selectedTeachers ? state.form.selectedTeachers[subj] : null;
+    if (typeof raw !== 'string') return null;
+    const p = parseTeacherKey(raw);
+    if (!p) return null;
+    if (platformsOf(state.form).indexOf(p.platform) < 0) return null;
+    if (p.platform === 'megastudy' || p.platform === 'mimac') {
+      const t = teacherListFor(subj, p.platform).find((x) => x.instructor === p.instructor);
+      if (!t) return null;
+      return { key: raw, platform: p.platform, instructor: p.instructor, kind: 'teacher', courses: t.courses };
+    }
+    if (p.platform === 'live' || p.platform === 'self') {
+      return { key: raw, platform: p.platform, instructor: p.instructor, kind: p.platform };
+    }
+    return null;
+  }
+
+  function applyTeacherSelection(subj, key) {
+    const f = state.form;
+    if (!f.selectedTeachers || typeof f.selectedTeachers !== 'object') f.selectedTeachers = {};
+    if (!f.selectedPlatformTrack || typeof f.selectedPlatformTrack !== 'object') f.selectedPlatformTrack = {};
+    if (key) {
+      const p = parseTeacherKey(key);
+      f.selectedTeachers[subj] = key;
+      f.selectedPlatformTrack[subj] = p ? { platform: p.platform, instructor: p.instructor } : null;
+    } else {
+      delete f.selectedTeachers[subj];
+      delete f.selectedPlatformTrack[subj];
+    }
+  }
+  function clearTeacherSelections() {
+    state.form.selectedTeachers = {};
+    state.form.selectedPlatformTrack = {};
+  }
+
+  /* 고른 선생님 한 명의 실측 강좌만으로 1년 분기 배분(DB 등록/공식 순서 그대로 4분기 균등 분배) */
+  function teacherPlanFor(subj, platform, instructor) {
+    const t = teacherListFor(subj, platform).find((x) => x.instructor === instructor);
+    if (!t || !t.courses.length) return null;
+    const courses = t.courses;
+    const qids = ['Q1', 'Q2', 'Q3', 'Q4'];
+    const n = courses.length;
+    const base = Math.floor(n / 4);
+    let rem = n % 4;
+    const quarters = {};
+    let k = 0;
+    qids.forEach((q) => {
+      const size = base + (rem > 0 ? 1 : 0);
+      if (rem > 0) rem--;
+      quarters[q] = courses.slice(k, k + size).map((c) => c.id);
+      k += size;
+    });
+    return { style: 'course', label: courses.map((c) => c.short || c.name).join(' → '), teacher: instructor, quarters };
+  }
+
+  /* 과목별 기준 플랫폼: 그 과목에서 직접 고른 선생님이 있으면 그 플랫폼, 없으면 전 과목 일괄 플랫폼 */
+  function planPlatformFor(subj) {
+    const sel = subj ? selectedTeacherOf(subj) : null;
+    if (sel) return sel.platform;
+    return koreanPlanPlatform();
+  }
+  function subjectPlatformLabel(subj) {
+    const sel = subj ? selectedTeacherOf(subj) : null;
+    if (sel) return (sel.kind === 'teacher' ? sel.instructor + ' · ' : '') + (PLATFORM_LABEL[sel.platform] || sel.platform);
+    return '';
+  }
+
+  /* ---------- v5 과목 화면 조각 ---------- */
+  function chipLevelKey(subj, chip) {
+    if (subj === 'korean' || subj === 'math') {
+      if (chip.id === 'solid1' || chip.id === 'weak1') return '1';
+    }
+    return chip.id;
+  }
+  function gradeLevelsFor(subj) {
+    if (subj === 'korean') return [{ key: '1', label: '1등급' }, { key: '2', label: '2등급' }, { key: '34', label: '3~4등급' }, { key: 'low', label: '5등급 이하' }, { key: 'unknown', label: '모름·노베' }];
+    if (subj === 'math') return [{ key: '1', label: '1등급' }, { key: '23', label: '2~3등급' }, { key: '45', label: '4~5등급' }, { key: 'low', label: '6등급 이하·노베' }];
+    return [{ key: '1', label: '1등급' }, { key: '2', label: '2등급' }, { key: '34', label: '3~4등급' }, { key: 'low', label: '5등급 이하' }, { key: 'unknown', label: '모름·노베' }];
+  }
+  function chipsForLevel(subj, levelKey) {
+    return subjectChips(subj).filter((c) => chipLevelKey(subj, c) === levelKey);
+  }
+
+  /* 등급 칩 영역: 지금 등급의 세부 칩(2개일 때만) + 다른 등급은 등급 이름만 흐리게 */
+  function v5GradeBarHTML(subj, chip) {
+    const curKey = chipLevelKey(subj, chip);
+    const detail = chipsForLevel(subj, curKey);
+    if (detail.length <= 1) return '';
+    const chips = detail.map((c) => `<button type="button" class="v5-chip ${c.id === chip.id ? 'on' : ''}" data-action="set-chip" data-subj="${subj}" data-chip="${esc(c.id)}" data-testid="chip-${subj}-${esc(c.id)}" aria-pressed="${c.id === chip.id}">${esc(c.label)}</button>`).join('');
+    const others = gradeLevelsFor(subj).filter((l) => l.key !== curKey).map((l) => `<span class="v5-grade-other">${esc(l.label)}</span>`).join('');
+    return `<div class="v5-grades" data-testid="v5-grades-${subj}">
+      <div class="v5-chips" role="group" aria-label="${esc(SUBJ_NAME[subj])} 세부 상태 선택">${chips}</div>
+      <div class="v5-grade-others" aria-label="다른 등급">${others}</div>
+    </div>`;
+  }
+
+  function v5TeacherCardHTML(subj, platform, t, i, isRec, isSel) {
+    const key = teacherKeyOf(platform, t.instructor);
+    const desc = TEACHER_DESC[t.instructor] || `${SUBJ_NAME[subj]} 공식 강좌 ${t.courses.length}개가 실측 저장된 선생님입니다. 등급·세부 상태를 바꾸면 추천 순서가 바뀝니다.`;
+    const order = teacherOrderText(t.courses);
+    const courseRows = t.courses.map((c) => `
+      <li class="tcourse">
+        <div class="tcourse-name">${esc(c.name)}</div>
+        <div class="tcourse-meta">
+          <span class="tcourse-badge">총 ${esc(c.lectures_total)}강</span>
+          <span>${c.avg_min ? `평균 ${esc(c.avg_min)}분` : `평균 시간 미표시(${KOR_STD_MIN}분 가정)`}</span>
+          <span class="tcourse-basis">${esc(c.basis || '')}</span>
+        </div>
+        ${/개강 전|제작 중|예정|변동|기준/.test(c.status || '') ? `<div class="tcourse-status">${esc(c.status)}</div>` : ''}
+      </li>`).join('');
+    return `<article class="tcard ${isSel ? 'is-selected' : ''}" data-testid="teacher-card-${subj}-${platform}-${i}" data-instructor="${esc(t.instructor)}">
+      <div class="tcard-head">
+        <div class="tcard-who">
+          <h3 class="tcard-name">${esc(t.instructor)}</h3>
+          <span class="iplat-badge p-${platform}">${esc(PLATFORM_LABEL[platform])}</span>
+          ${isRec ? `<span class="tcard-rec" data-testid="rec-${subj}-${platform}-${i}">1순위 추천</span>` : ''}
+        </div>
+        ${isSel ? `<span class="tcard-mark" data-testid="selected-mark-${subj}-${platform}-${i}">${I.check}<span>선택됨</span></span>` : ''}
+      </div>
+      <p class="tcard-desc">${esc(desc)}</p>
+      <div class="tcard-cur">
+        <div class="tcard-cur-head"><span>실측 커리큘럼 · 공식 강좌 ${t.courses.length}개</span><span>공식 강좌 페이지 실측(2026-12-22)</span></div>
+        <div class="tcard-order"><span class="lbl">핵심 순서</span>${esc(order)}</div>
+        <ul class="tcard-courses">${courseRows}</ul>
+      </div>
+      <button type="button" class="tcard-pick ${isSel ? 'on' : ''}" data-action="pick-teacher" data-subj="${subj}" data-key="${esc(key)}" data-testid="pick-teacher-${subj}-${platform}-${i}" aria-pressed="${isSel}">
+        ${isSel ? `${I.check}<span>선택됨 — 다시 누르면 해제</span>` : '<span>이 선생님 선택</span>'}
+      </button>
+    </article>`;
+  }
+
+  function v5TeacherPlatformHTML(subj, chip, platform) {
+    const ranked = teacherRanking(subj, platform, chip);
+    const rec = ranked[0] || null;
+    const sel = selectedTeacherOf(subj);
+    const selectedKey = (sel && sel.platform === platform) ? sel.key : null;
+    const plans = subjCoursePlans(subj, platform);
+    const plan = plans ? plans[chip.id] : null;
+    const isSkip = plan && (plan.style === 'units' || plan.style === 'units_plus');
+    let html = '';
+    if (isSkip) {
+      html += `<div class="v5-tnote" data-testid="v5-skip-note-${subj}">지금 진단(${esc(chip.label)})은 ${plan.style === 'units' ? '인강 스킵 — 기출·EBS·실모 회차' : '기출·실모 + 약점 보강 특강'}가 1순위 추천입니다. 인강을 들어야 한다면 아래 선생님 중 한 명을 고르세요.</div>`;
+    }
+    if (platform === 'megastudy' && subj === 'english') {
+      html += `<div class="v5-tnote" data-testid="v5-jojs-note">조정식은 2028 온라인 강좌 운영 중단 — 교재(월간 조정식·TDYD)만 판매 중이라 공식 강좌 카드에서 빠집니다.</div>`;
+    }
+    if (selectedKey) {
+      const who = sel.kind === 'teacher' ? `${sel.instructor} · ${PLATFORM_LABEL[sel.platform]}` : sel.instructor;
+      html += `<div class="v5-picked" data-testid="v5-picked-${subj}"><span class="v5-picked-k">이 과목 선택</span><b>${esc(who)}</b><button type="button" class="v5-picked-x" data-action="pick-teacher" data-subj="${subj}" data-key="${esc(selectedKey)}" data-testid="v5-unpick-${subj}">선택 해제</button></div>`;
+    }
+    html += ranked.map((t, i) => v5TeacherCardHTML(subj, platform, t, i, !!rec && rec.instructor === t.instructor, selectedKey === teacherKeyOf(platform, t.instructor))).join('');
+    return html;
+  }
+
+  function v5LiveCardsHTML(subj, chip) {
+    const pc = DB.single_platform_curriculums.live;
+    const lb = (pc.live_by_subject_band || {})[chip.band] || (pc.live_by_subject_band || {}).mid || {};
+    const lines = liveSubjectLines(subj);
+    const recText = (lb.recommended || []).join(' ');
+    const keys = Object.keys(pc.providers || {});
+    const keyWord = { russel_live: '러셀', daeinra: '대성인라이브', sidae_live: '시대인재', offline_hakwon: '강남대성' };
+    const sel = selectedTeacherOf(subj);
+    let html = `<div class="v5-tnote" data-testid="v5-live-band-${subj}"><b>현강 라이브</b> — ${esc(lb.why || '')}</div>`;
+    if (/비추천/.test(recText)) html += `<div class="v5-tnote">지금 진단(${esc(chip.label)})은 라이브 비추천 — 인강 패스·교재 중심이 1순위입니다. 그래도 라이브를 고른다면 아래 트랙 중 하나를 고르세요.</div>`;
+    html += lines.map((l, i) => {
+      const provKey = keys.find((k) => pc.providers[k].name === l.name) || '';
+      const key = teacherKeyOf('live', l.name);
+      const on = sel && sel.key === key;
+      const isRec = provKey && recText.indexOf(keyWord[provKey] || '\u0000') >= 0;
+      return `<article class="tcard ${on ? 'is-selected' : ''}" data-testid="teacher-card-${subj}-live-${i}">
+        <div class="tcard-head">
+          <div class="tcard-who">
+            <h3 class="tcard-name tcard-name-sm">${esc(l.name)}</h3>
+            <span class="iplat-badge p-live">현강 라이브</span>
+            ${isRec ? '<span class="tcard-rec">1순위 추천</span>' : ''}
+          </div>
+          ${on ? `<span class="tcard-mark">${I.check}<span>선택됨</span></span>` : ''}
+        </div>
+        <p class="tcard-desc">${esc(l.operator || '')}${l.operator ? ' · ' : ''}${esc(SUBJ_NAME[subj])} 라인업: ${esc((l.names || []).join(' · '))}. 실시간 수업 고정 시간표라 출결·과제 관리가 필요할 때 맞아. 영상 다시보기만으로는 관리 효과가 없고, 지역 캠퍼스가 없으면 이용이 어려워.</p>
+        <div class="tcard-cur">
+          <div class="tcard-cur-head"><span>현강 라이브 트랙</span><span>회차 기준 · 주 1회 수업</span></div>
+          <div class="tcard-order"><span class="lbl">라인업</span>${esc((l.names || []).join(' · '))}</div>
+        </div>
+        <button type="button" class="tcard-pick ${on ? 'on' : ''}" data-action="pick-teacher" data-subj="${subj}" data-key="${esc(key)}" data-testid="pick-teacher-${subj}-live-${i}" aria-pressed="${on}">
+          ${on ? `${I.check}<span>선택됨 — 다시 누르면 해제</span>` : '<span>이 트랙 선택</span>'}
+        </button>
+      </article>`;
+    }).join('');
+    return html;
+  }
+
+  function v5SelfCardHTML(subj, chip) {
+    const pc = DB.single_platform_curriculums.self;
+    const bands = pc.subjects && pc.subjects[subj] && pc.subjects[subj].bands ? pc.subjects[subj].bands : {};
+    const pb = bands[chip.band] || bands.mid || bands[Object.keys(bands)[0]] || {};
+    const list = (pb.textbooks || pb.track || []);
+    const key = teacherKeyOf('self', '교재·기출 트랙');
+    const sel = selectedTeacherOf(subj);
+    const on = sel && sel.key === key;
+    return `<article class="tcard ${on ? 'is-selected' : ''}" data-testid="teacher-card-${subj}-self-0">
+      <div class="tcard-head">
+        <div class="tcard-who"><h3 class="tcard-name tcard-name-sm">교재·기출 트랙</h3><span class="iplat-badge p-self">독학</span></div>
+        ${on ? `<span class="tcard-mark">${I.check}<span>선택됨</span></span>` : ''}
+      </div>
+      <p class="tcard-desc">패스 없이 교재·기출·EBS 연계교재로 혼자 돌리는 트랙. 자기주도가 되고 비용을 최소화하고 싶은 학생에게 맞아. 완강률이 무너지면 그대로 흐지부지되니 주간 체크리스트로 강제성을 붙여.</p>
+      <div class="tcard-cur">
+        <div class="tcard-cur-head"><span>${esc(SUBJ_NAME[subj])} 실측 교재 트랙</span><span>${esc(pb.why || '교재·기출·EBS 연계교재 중심')}</span></div>
+        <div class="tcard-order"><span class="lbl">핵심 순서</span>${esc(list.join(' → '))}</div>
+        <ul class="tcard-courses">${list.map((b) => `<li class="tcourse"><div class="tcourse-name">${esc(b)}</div></li>`).join('')}</ul>
+      </div>
+      <button type="button" class="tcard-pick ${on ? 'on' : ''}" data-action="pick-teacher" data-subj="${subj}" data-key="${esc(key)}" data-testid="pick-teacher-${subj}-self-0" aria-pressed="${on}">
+        ${on ? `${I.check}<span>선택됨 — 다시 누르면 해제</span>` : '<span>이 트랙 선택</span>'}
+      </button>
+    </article>`;
+  }
+
+  function v5TeacherSectionInner(subj, chip, plats) {
+    if (!plats.length) return `<div class="v5-empty">플랫폼을 먼저 골라야 선생님·트랙 후보를 보여드려요.</div>`;
+    return plats.map((p) => {
+      if (p === 'megastudy' || p === 'mimac') return v5TeacherPlatformHTML(subj, chip, p);
+      if (p === 'live') return v5LiveCardsHTML(subj, chip);
+      return v5SelfCardHTML(subj, chip);
+    }).join('');
+  }
+
+  function v5SubjectStepHTML(subj, idx) {
+    const chip = findChip(subj, state.chips[subj]);
+    if (!chip) return '';
+    const time = subjectTimeInfo(subj);
+    const isInq = subj === 'social' || subj === 'science';
+    const hl = stepHeadline(chip);
+    const plats = platformsOf(state.form);
+    const plat = plats[0] || '';
+    const pathHTML = (chip.path || []).map((p, i) => `<li><span class="ins-step">${i + 1}</span><span>${esc(p)}</span></li>`).join('');
+    return `<div class="v5-subject" data-ins-subj="${subj}" data-ins-chip="${chip.id}">
+      <section class="card v5-hero">
+        <div class="v5-subjrow">
+          <span class="subj-mark ${subj}">${SUBJ_MARK[subj]}</span>
+          <h2 class="v5-subjname">${esc(SUBJ_NAME[subj])}</h2>
+          <span class="v5-band">${esc(chip.label)}</span>
+          ${isInq ? '<span class="tag tag-notice">2028 신설 · 공지 확인 필요</span>' : ''}
+        </div>
+        <div class="v5-platline">
+          <span class="v5-platlabel">전 과목 일괄 플랫폼</span>
+          <span class="iplat-badge p-${esc(plat)}">${esc(PLATFORM_LABEL[plat] || '미선택')}</span>
+          <button type="button" class="v5-platbtn" data-action="go-platform" data-testid="v5-change-platform">플랫폼 바꾸기</button>
+        </div>
+        <div class="v5-diag ${hl.tight ? 'tight' : ''}" data-testid="v5-diagnosis-${subj}">${esc(hl.text)}</div>
+        ${v5GradeBarHTML(subj, chip)}
+        <div class="v5-time" data-testid="ins-time-${subj}">
+          ${I.clock.replace('<svg', '<svg style="width:18px;height:18px;flex:none;color:var(--blue)"')}
+          <b>${esc(time.main)}</b><span>${esc(time.sub)}</span>
+          ${chip.time_note ? `<span class="v5-timenote">${esc(chip.time_note)}</span>` : ''}
+        </div>
+        <details class="v5-more">
+          <summary>이 등급 추천 경로 · 추천 교재 · 주의점 펼쳐보기</summary>
+          <div class="v5-morebody">
+            <div class="v5-more-label">추천 경로</div>
+            <ol class="ins-path">${pathHTML}</ol>
+            <div class="v5-more-label">추천 교재</div>
+            <div class="book-chips">${(chip.books || []).map((b) => `<span class="book-chip">${esc(b)}</span>`).join('')}</div>
+            ${(chip.watch || []).length ? `<div class="v5-more-label">주의점</div><div class="tag-row">${chip.watch.map((w) => `<span class="tag tag-coral">${esc(w)}</span>`).join('')}</div>` : ''}
+            ${chip.sub ? `<p class="v5-moresub">${esc(chip.sub)}</p>` : ''}
+          </div>
+        </details>
+      </section>
+      <section class="v5-tsec" data-testid="v5-candidates-${subj}">
+        <div class="v5-tsec-title">${esc(SUBJ_TAB[subj])} 커리큘럼 트랙 후보 — 하나를 고르세요</div>
+        <div class="v5-tsec-sub">지금 진단 기준 1순위 추천을 맨 위에 표시했습니다. 카드를 누르면 총정리본·로드맵·주간 체크리스트·인쇄에 바로 반영됩니다.</div>
+        ${v5TeacherSectionInner(subj, chip, plats)}
+      </section>
+    </div>`;
+  }
+
+  /* ---------- v5 플랫폼 일괄 선택 화면 ---------- */
+  function platformLineupPreview(p) {
+    if (p === 'megastudy' || p === 'mimac') {
+      return SUBJ_KEYS.map((s) => {
+        const ins = teacherListFor(s, p).map((t) => t.instructor);
+        return `<div class="pcard-lrow"><b>${SUBJ_TAB[s]}</b><span>${esc(ins.join(' · '))}</span></div>`;
+      }).join('');
+    }
+    if (p === 'live') {
+      const prov = Object.values(DB.single_platform_curriculums.live.providers || {}).map((x) => x.name);
+      return `<div class="pcard-lrow"><b>운영처</b><span>${esc(prov.join(' · '))}</span></div><div class="pcard-lrow"><b>과목별</b><span>과목 화면에서 운영처·선생님 트랙 카드를 골라요</span></div>`;
+    }
+    return `<div class="pcard-lrow"><b>국·수·영·통사·통과</b><span>과목별 교재·기출·EBS 연계교재 트랙 (등급별 교재 목록 제공)</span></div>`;
+  }
+
+  function renderPlatformPicker() {
+    const f = state.form;
+    const cur = platformsOf(f);
+    const opts = DB.platform_options || [];
+    const cards = opts.map((o) => {
+      const p = o.value;
+      const isCur = cur.length === 1 && cur[0] === p;
+      return `<article class="pcard ${isCur ? 'is-cur' : ''}" data-testid="platform-card-${p}">
+        <div class="pcard-head">
+          <h3 class="pcard-name">${esc(o.label)}</h3>
+          <span class="pcard-type">${esc(o.type || '')}</span>
+          ${isCur ? '<span class="pcard-cur">입력에서 고른 값</span>' : ''}
+        </div>
+        <p class="pcard-summary">${esc(o.summary || '')}</p>
+        <div class="pcard-lineup">${platformLineupPreview(p)}</div>
+        <div class="pcard-best"><b>이런 학생에게</b> ${esc((o.best_for || []).join(' · '))}</div>
+        <div class="pcard-price">${esc(o.price_hint || '')}</div>
+        <button type="button" class="pcard-btn btn btn-primary" data-action="pick-platform" data-value="${p}" data-testid="pick-platform-${p}">${esc(o.label)}로 전 과목 시작 ${I.arrow}</button>
+      </article>`;
+    }).join('');
+    $('#main').innerHTML = `<div class="v5-flow platform-flow" data-testid="platform-screen">
+      <header class="v5-top no-print">
+        <div class="v5-progress"><i style="width:100%"></i></div>
+        <div class="v5-toprow">
+          <button type="button" class="v5-backbtn" data-action="go-input" data-testid="platform-back">${I.back}<span>입력으로</span></button>
+          <span class="v5-steplabel">플랫폼 선택</span>
+          <span class="v5-steppct">전 과목 일괄</span>
+        </div>
+      </header>
+      <main class="v5-body" id="step-stage">
+        <section class="v5-plathead">
+          <h1 class="v5-plattitle">어떤 플랫폼으로 갈까요?</h1>
+          <p class="v5-platlead">한 번만 고르면 국어·수학·영어·통사·통과 <b>전 과목에 이 플랫폼 하나</b>가 일괄 적용됩니다. 과목마다 따로 묻지 않아요. 선생님은 과목 화면에서 과목별로 바꿀 수 있습니다.</p>
+        </section>
+        ${cards}
+        <div class="v5-platfootnote">EBSi 인강·이투스는 선택지에서 뺐습니다(EBS 수능특강·수완은 교재로만 사용).</div>
+      </main>
+    </div>`;
+  }
+
   function toast(msg, ms) {
     const t = $('#toast');
     if (!t) return;
@@ -962,7 +1464,7 @@
         quarter: state.quarter, subperiod: state.subperiod,
         weekIdx: state.weekIdx, naesinWeekIdx: state.naesinWeekIdx,
         stepIdx: state.stepIdx, flowDone: state.flowDone,
-        view: state.view === 'analyzing' ? 'steps' : state.view
+        view: state.view === 'analyzing' ? 'platform' : state.view
       }));
     } catch (e) { /* 저장 막혀도 화면은 돌아감 */ }
   }
@@ -987,6 +1489,14 @@
         loaded.strong = Array.isArray(orig.strong) ? orig.strong : [];
         loaded.weak = Array.isArray(orig.weak) ? orig.weak : [];
         loaded.academyDays = Array.isArray(orig.academyDays) ? orig.academyDays : [];
+        // v5: 과목별 직접 고른 선생님(트랙) — 과목 키별 문자열("platform|선생님")만 유효
+        const st = {};
+        if (orig.selectedTeachers && typeof orig.selectedTeachers === 'object') {
+          SUBJ_KEYS.forEach((k) => { if (typeof orig.selectedTeachers[k] === 'string' && orig.selectedTeachers[k].indexOf('|') > 0) st[k] = orig.selectedTeachers[k]; });
+        }
+        loaded.selectedTeachers = st;
+        loaded.selectedPlatformTrack = {};
+        SUBJ_KEYS.forEach((k) => { if (st[k]) { const sp = parseTeacherKey(st[k]); loaded.selectedPlatformTrack[k] = sp; } });
         loaded.weekdayHours = clampHour(loaded.weekdayHours, HOURS_MAX.weekday, 10);
         loaded.weekendHours = clampHour(loaded.weekendHours, HOURS_MAX.weekend, 10);
         state.form = loaded;
@@ -1001,8 +1511,8 @@
       if (typeof s.naesinWeekIdx === 'number') state.naesinWeekIdx = Math.max(0, s.naesinWeekIdx);
       if (typeof s.flowDone === 'boolean') state.flowDone = s.flowDone;
       if (typeof s.stepIdx === 'number') state.stepIdx = Math.max(0, Math.min(STEP_COUNT - 1, s.stepIdx));
-      // 저장된 상태 재방문: 이미 분석을 마친 화면(스텝·로드맵·주간)이면 그 화면으로 돌아온다
-      if (s.flowDone && typeof s.view === 'string' && ['steps', 'roadmap', 'weekly'].indexOf(s.view) >= 0) state.view = s.view;
+      // 저장된 상태 재방문: 이미 분석을 마친 화면(플랫폼 선택·스텝·로드맵·주간)이면 그 화면으로 돌아온다
+      if (s.flowDone && typeof s.view === 'string' && ['platform', 'steps', 'roadmap', 'weekly'].indexOf(s.view) >= 0) state.view = s.view;
     } catch (e) { /* 무시 */ }
   }
   function $quarterById(id) { return DB.csat_year_roadmap.quarters.find((q) => q.id === id); }
@@ -1315,7 +1825,7 @@
           <span>커리 진단<small>고교 맞춤 커리큘럼 · 수능 1년 · 내신 4주/8주</small></span>
         </div>
       </div>`;
-    } else if (v === 'analyzing' || v === 'steps') {
+    } else if (v === 'analyzing' || v === 'steps' || v === 'platform') {
       inner = `<div class="topbar-inner"></div>`;
     } else {
       const title = v === 'roadmap' ? '맞춤 학습 로드맵' : '주간 체크리스트';
@@ -2231,12 +2741,19 @@
         ${korBlockHTML}
       </div>`;
     }
+    const selT = selectedTeacherOf(subj);
+    const selHere = selT && selT.platform === platform && selT.kind === 'teacher';
+    const bandWhy = selHere ? (TEACHER_DESC[selT.instructor] || pb.why || '') : (pb.why || '');
+    const trackList = selHere
+      ? selT.courses.map((c) => `${c.short || c.name} · 총 ${c.lectures_total}강${c.avg_min ? ` · 평균 ${c.avg_min}분` : ` · 평균 미표시(${KOR_STD_MIN}분 가정)`}`)
+      : (pb.track || []);
+    const bookList = selHere ? selT.courses.map((c) => c.name) : (pb.textbooks || []);
     return `<div class="iplat" data-iplat="${platform}">
-      <div class="iplat-head">${badge}<span class="iplat-ins">${esc(pb.instructor || '교재')}</span>${pb.hours_per_day ? `<span class="iplat-h">하루 ${esc(pb.hours_per_day)}</span>` : ''}</div>
+      <div class="iplat-head">${badge}<span class="iplat-ins">${esc(selHere ? selT.instructor : (pb.instructor || '교재'))}</span>${pb.hours_per_day ? `<span class="iplat-h">하루 ${esc(pb.hours_per_day)}</span>` : ''}${selHere ? '<span class="iplat-h">내가 고른 선생님</span>' : ''}</div>
       ${hint ? `<div class="iplat-hint">${esc(hint)}</div>` : ''}
-      <ol class="iplat-track">${(pb.track || []).map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
-      <div class="book-chips">${(pb.textbooks || []).map((b) => `<span class="book-chip">${esc(b)}</span>`).join('')}</div>
-      <div class="iplat-why">${esc(pb.why || '')}</div>
+      <ol class="iplat-track">${trackList.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
+      <div class="book-chips">${bookList.map((b) => `<span class="book-chip">${esc(b)}</span>`).join('')}</div>
+      <div class="iplat-why">${esc(bandWhy)}</div>
       ${korBlockHTML}
     </div>`;
   }
@@ -2377,6 +2894,19 @@
     </div>`;
   }
 
+  function autoRecommendationLabel(subj, chip) {
+    const plats = platformsOf(state.form);
+    for (let i = 0; i < plats.length; i++) {
+      const p = plats[i];
+      if (p === 'megastudy' || p === 'mimac') {
+        const r = teacherRanking(subj, p, chip)[0];
+        if (r && r.score > 0) return `${r.instructor} · ${PLATFORM_LABEL[p]}`;
+      } else if (p === 'live') return '현강 라이브 트랙';
+      else if (p === 'self') return '독학 교재·기출 트랙';
+    }
+    return '';
+  }
+
   function summarySubjectHTML(subj, idx) {
     const ins = subjectIns()[subj] || { chips: [] };
     const chip = findChip(subj, state.chips[subj]);
@@ -2384,10 +2914,27 @@
     const plats = platformsOf(state.form);
     const time = subjectTimeInfo(subj);
     const isInq = subj === 'social' || subj === 'science';
+    const sel = selectedTeacherOf(subj);
     const pathHTML = (chip.path || []).map((p, i) => `<li><span class="ins-step">${i + 1}</span><span>${esc(p)}</span></li>`).join('');
     const platBlocks = plats.length
       ? plats.map((p) => insightPlatformBlockHTML(subj, p, chip.band, chip)).join('')
       : `<div class="iplat-why">플랫폼을 고르면 강좌·교재를 매칭해 드립니다.</div>`;
+    let pickHTML = '';
+    if (sel) {
+      const who = `${sel.instructor} · ${PLATFORM_LABEL[sel.platform] || sel.platform}`;
+      const courseText = sel.kind === 'teacher' ? sel.courses.map((c) => `${c.short || c.name}(${c.lectures_total}강)`).join(' · ') : '';
+      pickHTML = `<div class="sum-picked" data-testid="sum-picked-${subj}">
+        <div class="sum-picked-line">
+          <span class="sum-picked-k">내가 고른 선생님</span>
+          <b>${esc(who)}</b>
+          <button type="button" class="sum-picked-btn" data-action="step-goto" data-step="${idx}" data-testid="sum-picked-change-${subj}">바꾸기</button>
+        </div>
+        ${courseText ? `<div class="sum-picked-cur">${esc(courseText)}</div>` : ''}
+      </div>`;
+    } else {
+      const recLabel = autoRecommendationLabel(subj, chip);
+      if (recLabel) pickHTML = `<div class="sum-picked auto" data-testid="sum-autopick-${subj}"><div class="sum-picked-line"><span class="sum-picked-k">추천 (아직 직접 고르지 않음)</span><b>${esc(recLabel)}</b><button type="button" class="sum-picked-btn" data-action="step-goto" data-step="${idx}" data-testid="sum-autopick-change-${subj}">고르기</button></div></div>`;
+    }
     return `<section class="sum-subj" data-sum-subj="${subj}" data-testid="summary-subj-${subj}">
       <button type="button" class="sum-subj-head" data-action="step-goto" data-step="${idx}" aria-label="${esc(SUBJ_NAME[subj])} 스텝 다시 보기">
         <span class="subj-mark ${subj}">${SUBJ_MARK[subj]}</span>
@@ -2412,8 +2959,9 @@
         <div class="sum-label">추천 교재</div>
         <div class="book-chips">${(chip.books || []).map((b) => `<span class="book-chip">${esc(b)}</span>`).join('')}</div>
       </div>
-      <div class="sum-block">
-        <div class="sum-label">선택한 플랫폼 매칭 ${plats.length > 1 ? `<span class="tag tag-gray">${plats.length}개</span>` : ''}</div>
+      <div class="sum-block" data-testid="sum-match-${subj}">
+        <div class="sum-label">선택한 플랫폼 · 선생님 매칭 ${plats.length > 1 ? `<span class="tag tag-gray">${plats.length}개</span>` : ''}</div>
+        ${pickHTML}
         ${platBlocks}
       </div>
       ${(chip.watch || []).length ? `<div class="tag-row sum-watch">${chip.watch.map((w) => `<span class="tag tag-coral">주의 · ${esc(w)}</span>`).join('')}</div>` : ''}
@@ -2458,17 +3006,23 @@
     const cards = SUBJ_KEYS.map((k, i) => summarySubjectHTML(k, i)).join('');
     const notices = SUBJ_KEYS.map((k) => (subjectIns()[k] || {}).notice).filter(Boolean);
     const notice = notices.length ? notices[notices.length - 1] : '2028 라인업·개강일·가격은 공지 확인 필요';
-    return `<div class="step-slide-inner summary-step" data-testid="step-summary">
+    const picked = SUBJ_KEYS.map((k) => { const s = selectedTeacherOf(k); return s ? `${SUBJ_TAB[k]} ${s.instructor}` : null; }).filter(Boolean);
+    return `<div class="step-slide-inner summary-step v5-summary" data-testid="step-summary">
       <div class="sum-head">
-        <span class="ss-no">STEP 06 / 06 · 총정리본</span>
+        <div class="v5-sum-kicker">총정리본</div>
         <h2 class="sum-title">5과목 한 장 총정리</h2>
         <p class="sum-lead">${esc(gradeSummaryText())} · ${esc(platformsText(' · '))} — 이 순서대로 오늘부터 갑니다.</p>
+        ${picked.length ? `<div class="v5-sum-picked" data-testid="summary-picked-list"><b>내가 고른 선생님</b> · ${esc(picked.join(' · '))}</div>` : '<div class="v5-sum-picked none">아직 직접 고른 선생님이 없습니다 — 과목 화면에서 고르거나, 아래 자동 추천으로 시작하세요.</div>'}
       </div>
       <div class="sum-card card" data-testid="summary-card">${cards}</div>
       ${summaryAllocHTML()}
       <div class="sum-actions">
         <button type="button" class="btn btn-primary" data-action="summary-to-roadmap" data-testid="summary-roadmap">로드맵 보기 ${I.arrow}</button>
         <button type="button" class="btn btn-ghost" data-action="summary-to-weekly" data-testid="summary-weekly">이번 주 체크리스트</button>
+      </div>
+      <div class="sum-actions">
+        <button type="button" class="btn btn-soft" data-action="go-platform" data-testid="summary-platform">전 과목 플랫폼 다시 고르기</button>
+        <button type="button" class="btn btn-ghost" data-action="step-goto" data-step="0" data-testid="summary-restart">국어부터 다시 보기</button>
       </div>
       <div class="ins-foot">${I.info.replace('<svg', '<svg style="width:13px;height:13px;flex:none"')}<span>${esc(notice)} · 근거: curriculum_db.json (${esc(DB.meta.as_of)} 기준)</span></div>
     </div>`;
@@ -2482,55 +3036,51 @@
     if (subj) state.activeSubject = subj;
     const dir = state.stepDir;
     state.stepDir = null;
-    const tabs = SUBJ_KEYS.concat(['summary']).map((k, i) => `<button type="button" role="tab" class="step-tab ${i === idx ? 'active' : ''}" aria-selected="${i === idx}" data-action="step-goto" data-step="${i}" data-testid="step-tab-${k}">${esc(STEP_TAB[k])}</button>`).join('');
-    const dots = Array.from({ length: STEP_COUNT }, (_, i) => `<span class="step-pip ${i === idx ? 'on' : ''}"></span>`).join('');
-    const inner = isSummary ? summaryStepHTML() : subjectStepHTML(subj, idx);
-    $('#main').innerHTML = `<div class="step-flow" id="step-flow" data-testid="step-flow" data-step="${idx}">
-      <header class="step-top no-print">
-        <div class="step-top-row">
-          <button type="button" class="step-close" data-action="go-input" aria-label="입력 화면으로 돌아가기" data-testid="step-close">${I.back}<span>입력</span></button>
-          <div class="step-dots" aria-hidden="true">${dots}</div>
-          <span class="step-counter" data-testid="step-counter">${idx + 1} / ${STEP_COUNT}</span>
+    const label = isSummary ? '총정리본' : `${idx + 1}/5 ${SUBJ_TAB[subj]}`;
+    const pct = Math.round((idx + 1) / STEP_COUNT * 100);
+    const inner = isSummary ? summaryStepHTML() : v5SubjectStepHTML(subj, idx);
+    const nextSub = (!isSummary && idx < SUBJ_KEYS.length - 1) ? SUBJ_TAB[SUBJ_KEYS[idx + 1]] : null;
+    $('#main').innerHTML = `<div class="v5-flow" id="step-flow" data-testid="step-flow" data-step="${idx}" data-v5="1">
+      <header class="v5-top no-print">
+        <div class="v5-progress" role="progressbar" aria-valuemin="1" aria-valuemax="${STEP_COUNT}" aria-valuenow="${idx + 1}" aria-label="진행 상황">
+          <i data-testid="step-progress-fill" style="width:${pct}%"></i>
         </div>
-        <div class="step-tabs" role="tablist" aria-label="분석 결과 단계 — 과목별 인사이트와 총정리">${tabs}</div>
+        <div class="v5-toprow">
+          <span class="v5-steplabel" data-testid="step-label">${esc(label)}</span>
+          <span class="v5-steppct">${isSummary ? '완료' : ''}</span>
+        </div>
       </header>
-      <div class="step-stage ${isSummary ? 'is-summary' : ''}" id="step-stage" data-testid="step-stage">
-        <div class="step-anim ${dir === 'next' ? 'from-right' : dir === 'prev' ? 'from-left' : ''}">${inner}</div>
-      </div>
-      <footer class="step-foot no-print">
-        <button type="button" class="btn btn-ghost step-prev" data-action="step-prev" data-testid="step-prev" ${idx === 0 ? 'disabled' : ''}>${I.prev}<span>이전</span></button>
+      <main class="v5-body" id="step-stage" data-testid="step-stage">
+        <div class="v5-anim ${dir === 'next' ? 'from-right' : dir === 'prev' ? 'from-left' : ''}">${inner}</div>
+      </main>
+      <footer class="v5-foot no-print">
+        ${idx === 0
+          ? `<button type="button" class="btn btn-ghost v5-prev" data-action="go-input" data-testid="step-prev">${I.prev}<span>입력 수정</span></button>`
+          : `<button type="button" class="btn btn-ghost v5-prev" data-action="step-prev" data-testid="step-prev">${I.prev}<span>이전</span></button>`}
         ${isSummary
-          ? `<button type="button" class="btn btn-soft step-next" data-action="step-goto" data-step="0" data-testid="step-restart">처음부터 다시</button>`
-          : `<button type="button" class="btn btn-primary step-next" data-action="step-next" data-testid="step-next">${idx === SUBJ_KEYS.length - 1 ? '총정리본 보기' : '다음'} ${I.arrow}</button>`}
+          ? `<button type="button" class="btn btn-primary v5-next" data-action="summary-to-roadmap" data-testid="step-next">로드맵 보기 ${I.arrow}</button>`
+          : `<button type="button" class="btn btn-primary v5-next" data-action="step-next" data-testid="step-next"><span>${nextSub ? '다음 과목' : '총정리본'}</span> ${I.arrow}</button>`}
       </footer>
     </div>`;
-    // 상태 칩 줄: 지금 고른 칩이 가운데에 오도록 가로 스크롤 위치를 맞춘다
-    const chipsEl = $('#step-stage .ss-chips');
-    const onChip = chipsEl ? chipsEl.querySelector('.ins-chip.on') : null;
-    if (chipsEl && onChip) {
-      chipsEl.scrollLeft = Math.max(0, onChip.offsetLeft - (chipsEl.clientWidth - onChip.offsetWidth) / 2);
-    }
   }
 
   function renderAnalyzing() {
     const lines = [
-      ['korean', '국어', '등급·상태 매칭'],
-      ['math', '수학', '등급·상태 매칭'],
-      ['english', '영어', '등급·상태 매칭'],
-      ['social', '통사', '등급·상태 매칭'],
-      ['science', '통과', '등급·상태 매칭'],
-      ['alloc', '하루 시간 배분', '과목별 시간 계산']
+      ['calc', '입력 등급·시간 계산', '등급 5개 · 하루 가능 시간'],
+      ['diagnose', '과목별 약점·우선순위 진단', '과목별 상태 매칭'],
+      ['match', '선택한 플랫폼 선생님·실측 커리 매칭', '공식 강좌 실측 DB'],
+      ['plan', '최종 시간표·로드맵 조립', '10시간 배분 · 탐구 격일']
     ];
     $('#main').innerHTML = `<div class="analysis-screen" data-testid="analysis-screen" aria-live="polite">
       <div class="an-card card">
         <div class="an-spin"><span class="brand-mark">${I.logo}</span></div>
         <div class="an-title">맞춤 커리큘럼 분석 중</div>
         <div class="an-sub">${esc(gradeSummaryText())} · ${esc(platformsText(' · '))}</div>
-        <ul class="an-list" id="analysis-list">
-          ${lines.map((l, i) => `<li data-i="${i}" data-testid="analysis-line-${l[0]}"><span class="an-check">${I.check}</span><span class="an-name">${esc(l[1])}</span><span class="an-desc">${esc(l[2])}</span></li>`).join('')}
-        </ul>
+        <ol class="an-list" id="analysis-list">
+          ${lines.map((l, i) => `<li data-i="${i}" data-testid="analysis-line-${l[0]}"><span class="an-no">${i + 1}</span><span class="an-check">${I.check}</span><span class="an-body"><span class="an-name">${esc(l[1])}</span><span class="an-desc">${esc(l[2])}</span></span></li>`).join('')}
+        </ol>
         <div class="an-bar"><i></i></div>
-        <div class="an-foot">잠깐만 — 과목별로 한 줄씩 짚고 바로 결과로 넘어갑니다.</div>
+        <div class="an-foot">등급·시간 계산부터 선생님 실측 커리 매칭까지 — 4단계로 짚고 결과로 넘어갑니다.</div>
       </div>
     </div>`;
   }
@@ -2542,27 +3092,30 @@
     state.stepIdx = 0;
     render();
     window.scrollTo(0, 0);
-    const total = 6;
+    // v5: 4단계 체크 연출 — 약 3.85초 (기존 1.8초 + 2초)
+    const total = 4;
+    const FIRST_MS = 200;   // 1단계 체크
+    const STEP_MS = 880;    // 단계 간격 → 200 / 1080 / 1960 / 2840
+    const END_MS = 1010;    // 4단계 후 → 약 3850ms에 결과 화면
     let i = 0;
     const tick = () => {
       if (state.view !== 'analyzing') { analysisTimer = null; return; }
       const el = document.querySelector('#analysis-list li[data-i="' + i + '"]');
       if (el) el.classList.add('done');
       i++;
-      if (i < total) analysisTimer = setTimeout(tick, 210);
-      else analysisTimer = setTimeout(finishAnalysis, 420);
+      if (i < total) analysisTimer = setTimeout(tick, STEP_MS);
+      else analysisTimer = setTimeout(finishAnalysis, END_MS);
     };
-    analysisTimer = setTimeout(tick, 160);
+    analysisTimer = setTimeout(tick, FIRST_MS);
   }
 
   function finishAnalysis() {
     analysisTimer = null;
     if (state.view !== 'analyzing') return;
     state.flowDone = true;
-    state.view = 'steps';
+    state.view = 'platform';
     state.stepIdx = 0;
-    state.stepDir = 'next';
-    state.activeSubject = SUBJ_KEYS[0];
+    state.stepDir = null;
     saveState();
     render();
     window.scrollTo(0, 0);
@@ -2600,6 +3153,11 @@
     if (target.closest('.ss-chips')) return true;
     if (target.closest('.step-tabs')) return true;
     if (target.closest('.ss-plat-lines.multi')) return true;
+    if (target.closest('.tcard')) return true;
+    if (target.closest('.v5-grades')) return true;
+    if (target.closest('.v5-more')) return true;
+    if (target.closest('.v5-platbtn')) return true;
+    if (target.closest('.v5-picked')) return true;
     return false;
   }
   function onStepTouchStart(e) {
@@ -3198,10 +3756,19 @@
         return `<div class="ps-li"><b>${esc(PLATFORM_LABEL[pl])}</b> ${esc((lb.recommended || []).slice(0, 1).join(' '))}</div>`;
       }
       const parts = ['korean', 'math', 'english', 'social', 'science'].map((subj) => {
+        const selP = selectedTeacherOf(subj);
+        const nm = SUBJ_NAME[subj].replace('통합', '');
+        if (selP && selP.kind === 'teacher' && selP.platform === pl) {
+          const cs = selP.courses;
+          const names = cs.slice(0, 3).map((c) => `${c.short || c.name}(${c.lectures_total}강)`).join('·') + (cs.length > 3 ? ` 외 ${cs.length - 3}강좌` : '');
+          return `${nm} <b>${esc(selP.instructor)}</b> — ${esc(names)}`;
+        }
+        if (selP && selP.kind === 'live' && pl === 'live') return `${nm} ${esc(selP.instructor)}`;
+        if (selP && selP.kind === 'self' && pl === 'self') return `${nm} 독학 교재·기출 트랙`;
         const band = bandFor(subj, f.grades[subj]);
         const pb = pc.subjects[subj].bands[band] || pc.subjects[subj].bands.low;
-        if (pl === 'self') return `${SUBJ_NAME[subj].replace('통합', '')} ${esc((pb.textbooks || []).slice(0, 2).join(', '))}`;
-        return `${SUBJ_NAME[subj].replace('통합', '')} ${esc(pb.instructor || '교재')}(${esc((pb.track || []).slice(0, 2).join('→'))})`;
+        if (pl === 'self') return `${nm} ${esc((pb.textbooks || []).slice(0, 2).join(', '))}`;
+        return `${nm} ${esc(pb.instructor || '교재')}(${esc((pb.track || []).slice(0, 2).join('→'))})`;
       }).join(' / ');
       return `<div class="ps-li"><b>${esc(PLATFORM_LABEL[pl])}</b> <span class="ps-small">${esc(pc.type || '')}</span> — ${parts}</div>`;
     }).join('');
@@ -3280,11 +3847,12 @@
     if (keepScroll) window.scrollTo(0, y);
   }
   function render() {
-    const stepsMode = state.view === 'steps' || state.view === 'analyzing';
+    const stepsMode = state.view === 'steps' || state.view === 'analyzing' || state.view === 'platform';
     document.body.classList.toggle('steps-mode', stepsMode);
     renderTopbar();
     if (state.view === 'input') renderInput();
     else if (state.view === 'analyzing') renderAnalyzing();
+    else if (state.view === 'platform') renderPlatformPicker();
     else if (state.view === 'steps') renderStepFlow();
     else if (state.view === 'roadmap') renderRoadmap();
     else renderWeekly();
@@ -3334,7 +3902,61 @@
         }
         f.platforms = sanitizePlatforms(f.platforms, []);
         if (state.platformTab && f.platforms.indexOf(state.platformTab) < 0) state.platformTab = null;
+        // 플랫폼이 바뀌면 그 플랫폼에 없던 선생님 선택은 버린다
+        SUBJ_KEYS.forEach((k) => {
+          const raw = f.selectedTeachers && f.selectedTeachers[k];
+          if (!raw) return;
+          const pk = parseTeacherKey(raw);
+          if (!pk || f.platforms.indexOf(pk.platform) < 0) applyTeacherSelection(k, null);
+        });
         saveState(); rerender(true);
+        break;
+      }
+      case 'pick-platform': {
+        const p = btn.getAttribute('data-value');
+        if (!PLATFORM_LABEL[p]) break;
+        // 전 과목 일괄 플랫폼 — 한 개만 남기고, 플랫폼이 바뀔 때만 선생님 선택을 초기화
+        const prevPlats = platformsOf(f);
+        const samePlat = prevPlats.length === 1 && prevPlats[0] === p;
+        f.platforms = [p];
+        state.platformTab = p;
+        if (!samePlat) clearTeacherSelections();
+        state.flowDone = true;
+        state.view = 'steps';
+        state.stepIdx = 0;
+        state.stepDir = 'next';
+        state.activeSubject = SUBJ_KEYS[0];
+        state.bandView = null;
+        saveState();
+        render();
+        window.scrollTo(0, 0);
+        toast(`${PLATFORM_LABEL[p]}로 전 과목 시작 — 과목마다 선생님을 직접 고르세요.`, 3600);
+        break;
+      }
+      case 'go-platform': {
+        if (analysisTimer) { clearTimeout(analysisTimer); analysisTimer = null; }
+        state.view = 'platform';
+        saveState();
+        render();
+        window.scrollTo(0, 0);
+        break;
+      }
+      case 'pick-teacher': {
+        const subj = btn.getAttribute('data-subj');
+        const key = btn.getAttribute('data-key');
+        if (!subj || !key || SUBJ_KEYS.indexOf(subj) < 0) break;
+        const cur = state.form.selectedTeachers ? state.form.selectedTeachers[subj] : null;
+        if (cur === key) {
+          applyTeacherSelection(subj, null);
+          saveState(); rerender(true);
+          toast(`${SUBJ_TAB[subj]} 선택 해제 — 자동 추천 커리로 돌아갑니다.`, 2600);
+        } else {
+          applyTeacherSelection(subj, key);
+          saveState(); rerender(true);
+          const pk = parseTeacherKey(key);
+          const who = pk ? pk.instructor : key;
+          toast(`${SUBJ_TAB[subj]} — ${who} 선택. 총정리본·로드맵·주간 체크·인쇄에 바로 반영됩니다.`, 3200);
+        }
         break;
       }
       case 'set-hours': {
@@ -3384,6 +4006,8 @@
         if (!pr) break;
         state.form = Object.assign(clone(DEFAULT_FORM), clone(pr.form));
         state.form.platforms = sanitizePlatforms(pr.form.platforms || [], ['megastudy']);
+        state.form.selectedTeachers = {};
+        state.form.selectedPlatformTrack = {};
         delete state.form.platform;
         state.chips = deriveChips(state.form);
         state.platformTab = null;
@@ -3539,7 +4163,7 @@
       });
     }
     // 테스트/디버그용
-    window.__curri = { state, computeAllocation, computeNaesinAlloc, buildWeekPlan, displayedDays, getProgress, platformsOf, platformsText, subjectTimeInfo, findChip, chipForGrade, goStep, DB: () => DB };
+    window.__curri = { state, computeAllocation, computeNaesinAlloc, buildWeekPlan, displayedDays, getProgress, platformsOf, platformsText, subjectTimeInfo, findChip, chipForGrade, goStep, renderPlatformPicker, teacherListFor, teacherRanking, selectedTeacherOf, teacherPlanFor, applyTeacherSelection, DB: () => DB };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
