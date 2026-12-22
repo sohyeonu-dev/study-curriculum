@@ -1,0 +1,33 @@
+{
+  "name": "고교 맞춤 커리큘레이터 — 수능 1년 · 내신 4주/8주",
+  "short_name": "커리 진단",
+  "description": "등급·학년·플랫폼(1~4개)을 넣으면 과목별 인사이트와 오늘 뭐를 몇 시간 해야 하는지까지 짜주는 고교 수능·내신 커리큘럼 툴",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F7F8FA",
+  "theme_color": "#2563EB",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

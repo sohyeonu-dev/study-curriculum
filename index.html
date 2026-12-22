@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>고교 맞춤 커리큘레이터 — 30초 진단으로 수능 1년·내신 4주/8주</title>
+  <meta name="description" content="등급 5개 넣고 플랫폼을 고르면 끝. 과목별 스와이프 인사이트, 수능 1년 로드맵, 내신 4주·8주 플랜, 과목별 하루 시간 배분, 오늘 못 했어 자동 재조정까지.">
+  <meta name="theme-color" content="#2563EB">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="커리 진단">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app">
+    <header id="topbar" class="topbar no-print"></header>
+    <main id="main" class="container" tabindex="-1"></main>
+  </div>
+
+  <div id="toast" class="toast no-print" role="status" aria-live="polite"></div>
+  <div id="print-sheet" class="print-sheet" aria-hidden="true"></div>
+
+  <noscript>
+    <div style="padding:24px;font-family:sans-serif">이 화면은 JavaScript가 켜져 있어야 커리큘럼을 계산할 수 있어요.</div>
+  </noscript>
+
+  <script src="./app.js"></script>
+</body>
+</html>
