@@ -1683,9 +1683,8 @@
   }
   function orderedTeacherCourses(t) {
     if (!t || !t.courses) return [];
-    return t.courses.map((c, i) => ({ c, i, q: courseQuarterOf(c) }))
-      .sort((a, b) => qIndex(a.q) - qIndex(b.q) || a.i - b.i)
-      .map((x) => x.c);
+    // 같은 강좌의 2027/2028 중복(예: 김승리 올오카 Origin)은 2028 공식 한 강좌만 남긴다
+    return dedupeBookCourses(t.courses);
   }
   function teacherPlanFor(subj, platform, instructor) {
     const t = teacherListFor(subj, platform).find((x) => x.instructor === instructor);
