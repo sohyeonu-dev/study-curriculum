@@ -284,3 +284,39 @@ Playwright(headless Chromium, 모바일 390×844(touch) + 데스크톱 1280×800
 | 가로 오버플로 / 카드 잘림 | 전 화면 0 (모바일·데스크톱), 마지막 카드까지 하단 고정 바 위로 전부 보임 |
 | 콘솔 에러 / pageerror | **0 / 0** |
 | 핵심 스크린샷 | `screenshots/v5_mobile_analysis.png`, `v5_mobile_platform.png`, `v5_mobile_korean.png`, `v5_mobile_korean_selected.png`, `v5_mobile_math.png`, `v5_mobile_summary.png`, `v5_desktop_*.png` |
+
+## v7 개편 — 총정리본 책 넘기기 · 카드 전체 클릭 · 플랫폼 맞춤 설명 · 관리자 (2026-12-23)
+
+### 반영 내용
+- **v6 정리(선행)**: 분석 뒤 플랫폼 일괄 선택 화면(`platform` view) 삭제 → 입력에서 고른 플랫폼 그대로 **곧장 `1/5 국어`** 진입. 과목 헤더에 `입력에서 고른 플랫폼` 배지 + `입력에서 바꾸기`, 총정리본에 `입력에서 플랫폼·등급 다시 고르기`. 저장된 view `'platform'`은 `'steps'`로 복원.
+- **입력 화면**: `빠른 프리셋` 박스 삭제, `목표(수능/내신)`·`기간(내신 4주/8주)` 제거 → **수능 1년 고정**(저장된 `track:'naesin'`은 `csat`로 강제). 히어로·상단 서브카피의 내신 문구 정리.
+- **과목 스텝**: 모바일 390×844에서 **한 화면(문서 높이 844, 세로 스크롤 없음)**. 진단 hero는 압축하고, 선생님·트랙 카드는 **가로 스와이프 덱**(scroll-snap + 좌우 화살표 + 점 + `n / m` 카운터, 데스크톱 마우스 드래그)으로 한 장씩 넘긴다. 카드 안 내용이 길면 카드 구역 안에서만 세로 스크롤. 터치 가로 스와이프(짧은 hero 영역)로 이전/다음 과목 이동, 덱 안 스와이프는 덱 이동으로만(충돌 방지 `overscroll-behavior-x: contain`).
+- **카드 전체 클릭 선택**: 선생님/라이브/독학 카드 루트에 `role="button"`·`aria-pressed`·`data-action="pick-teacher"`·`cursor:pointer`. 별도 `이 선생님 선택` 버튼 제거(카드 하단 상태 표시는 클릭해도 카드 클릭으로 동작). 카드 안 버튼·링크·책 덱 클릭은 토글하지 않음.
+- **커리큘럼 책 카드**: 선생님을 선택하면 그 선생님의 실측 강좌를 **책 한 권씩** 보여준다(표지: 공식 교재 표지 URL 슬롯 `COURSE_COVERS` + 없으면 CSS 책 표지, `기간·분기(Q1·12~2월 등)`·`n단계 / 총 n`·공식 강좌명·총 강수·평균 시간·1~2줄 안내). 과목 스텝에서 선택하면 바로 책 덱으로 전환(`선택 해제 · 다시 고르기`), 총정리본 과목 페이지에도 같은 책 덱이 들어간다(선택 선생님 없으면 자동 추천 1순위 기준). 분기 배정은 `teacherPlanFor`의 quarters 매핑을 그대로 사용.
+- **총정리본 = 옆으로 넘기는 책**: 페이지 6장 = 국어·수학·영어·통사·통과 각 과목 페이지(등급·진단 한 줄·하루 배정 시간·핵심 순서·고른 선생님/실측 강좌·커리큘럼 책 덱·플랫폼 매칭·추천 교재·주의점·맨 밑 1~2줄 요약) + 마지막 하루 시간 배분 페이지. 페이지 표시 `1 / 6`, 점 인디케이터, 좌우 화살표·드래그·스크롤 스냅. `내가 고른 선생님` 요약과 `로드맵 보기`·`이번 주 체크리스트`·`입력에서 플랫폼·등급 다시 고르기`·`국어부터 다시 보기` 버튼 유지. A4 인쇄(`buildPrint`)는 기존 1장 요약 그대로(인쇄 시 #app 숨김, 스와이프 UI는 인쇄 시트로 펼쳐짐).
+- **플랫폼 맞춤 설명**: `WHY_LINE`(과목×밴드) + DB 인사이트 칩의 `headline/sub/path/books/watch` + 함정 문구를 지금 고른 플랫폼 기준으로 바꿔 보여준다. 대성마이맥은 `curriculum_lectures` 실측 공식 강좌명(알파테크닉·Ace Of Base·기출 마그마·세젤쉬·미친개념·김승리 [Frame]·T.1.M·홍지운 구원의 서막·R`gorithm·이명학 일리·이영수 0 gram & 0 voca·최여름 BLZA SUMMER 2 등), 라이브·독학·복수 플랫폼은 강좌명 없는 일반 설명(`WHY_LINE_GENERIC`). 플랫폼을 바꾸면 즉시 반영.
+- **대성마이맥 수학 1순위 = 김범준**: 사용자 확인("수학")에 따라 `teacherRanking`에서 `mimac` 수학만 김범준을 맨 위로 고정(다른 과목·다른 플랫폼 순위 불변 — 대성마이맥 국어는 기존 1순위 김승리 유지). DB `mimac.subjects.math.course_lectures.courses`에 김범준 2027 시즌 모바일 강좌 페이지 실측 12강좌(Starting Block·KICE Anatomy·The Hurdling 각 4과목, 강좌구성 N강, 2026-12-23 확인) 추가 + `lineup` 기존 등록. 평균 강의시간은 페이지에 표시되지 않아 미표시(45분 가정).
+- **주간 체크리스트**: `오늘 못 했어 · 자동 재조정` 버튼·안내·재조정 규칙 footer 제거(핸들러는 유지, UI 비노출). 각 항목을 누를 때마다 **○(했다) → △(일부) → ✕(못 했다) → 빈칸** 순환(`data-state`, `aria-checked="true|mixed|false"`, 색·아이콘·라벨). 저장은 `curri_progress_v1`의 `p.mark[id]='done'|'half'|'miss'`(+ 기존 `p.checked[id]`는 `done`으로 마이그레이션·저장). 진행률은 ○=1·△=0.5 기준, 헤더에 `○n △n ✕n` 별도 표기, 요일 탭 카운트·인쇄 체크리스트(`○/△/✕/☐`)도 반영. **오늘 요일 탭이 기본 활성**(`state.dayPicked` 전까지 날짜 바뀌면 다시 오늘로).
+- **관리자 뷰**(`state.view='admin'`): 입력 화면 상단·하단 및 로드맵/주간 상단의 작은 `관리자` 버튼으로 진입. DB 요약 카드(버전·기준일·출처·플랫폼·과목·강사·실측 강좌 수·인사이트 칩), 플랫폼→과목→강사→공식 강좌 표(강좌명·강수·평균·분기 배정·상태) + 전체 검색 필터, 등급별 `bands` 표, `platform_hint` 표, 선택 항목 원시 JSON `<pre>` + 복사 버튼 + `curriculum_db.json 내려받기`, `curri_state_v1`/`curri_progress_v1` JSON 뷰어 + 초기화 버튼, 관리자 메모(`localStorage curri_admin_notes`). 인쇄 시 관리자 뷰는 빠짐(#app 숨김).
+- **캐시**: `sw.js` `CACHE = 'curri-shell-v11'`.
+
+### 검증 (2026-12-23, Playwright headless Chromium · 모바일 390×844 · 데스크톱 1280×800)
+검증 스크립트: `../study-curriculum-deploy-verify/v7_verify.py`, 결과 JSON: `../study-curriculum-deploy-verify/v7_verify_report.json`
+
+| 항목 | 결과 |
+|---|---|
+| 입력 화면 | 빠른 프리셋 0 · 목표/기간 탭 0 · 내신 문구 0 · `관리자` 진입 버튼 1 |
+| 분석 → 진입 | 약 **3.9초** 후 곧장 `1/5 국어` (platform 화면 0회) |
+| 모바일 한 화면 | 과목 스텝 문서 높이 **844 = 844**(세로 스크롤 0), hero 229px · 카드 덱 345px · 하단 버튼 바닥 844 |
+| 카드 전체 클릭 | 카드 본문 클릭 → 선택 저장 → 책 덱 전환 / `pick-teacher-*` testid 클릭도 동일 / 선택 해제 후 카드 덱 복귀 |
+| 책 덱 | 국어 강민철 5권(1/5 → 화살표 2/5), 수학 김범준 12권(1/12), 책마다 기간·단계·강좌명·강수·평균·안내문 |
+| 대성마이맥 전환 | 국어 1순위 **김승리**(불변) · 수학 1순위 **김범준**(1순위 추천) · 수학 진단문 `2~3등급은 알파테크닉·Ace Of Base 직행이 가능합니다…`(뉴런·IDEA 0건) · 총정리본 수학 페이지에 김범준/메가 강좌명 미노출 |
+| 총정리본 | 6페이지(5과목 + 시간 배분) `1 / 6` → … → `6 / 6` · 하루 배정 합계 10.0h · `내가 고른 선생님`·4개 버튼 유지 · 390×844 문서 높이 844 |
+| 주간 체크 | 재조정 버튼 0 · 기본 활성 탭 = 오늘(수, data-day 2) · 상태 순환 `done→half→miss→none` · aria `true/mixed/false` · 진행 `25개 중 1.5개 완료`·`○1 △1 ✕1` · 인쇄 체크리스트 ○/△/✕ 기호 반영 |
+| 관리자 | 대시보드 카드 8 · 김범준 12강좌 표(Q1·12~2월 등) · 검색 '김승리' 7행 · JSON 복사/다운로드/상태 뷰어/메모 저장 확인 |
+| 금지 단어 / 가로 오버플로 / 콘솔 에러 | **0 / 0 / 0** (모바일·데스크톱 전 화면) |
+| 핵심 스크린샷 | `screenshots/v7_mobile_input.png`, `v7_mobile_step_korean.png`, `v7_mobile_book_korean.png`, `v7_mobile_step_math_mimac.png`, `v7_mobile_book_kbf.png`, `v7_mobile_summary_p1.png`, `v7_mobile_summary_p2_math.png`, `v7_mobile_summary_p6_alloc.png`, `v7_mobile_weekly.png`, `v7_mobile_admin_top.png`, `v7_mobile_admin_search.png`, `v7_mobile_admin_full.png`, `v7_desktop_*.png` |
+
+### 남은 메모
+- `COURSE_COVERS`(공식 교재 표지 이미지 URL) 맵은 비어 있어 현재 모든 책이 CSS 책 표지 카드로 표시된다. 공개 URL을 확인한 강좌부터 맵에 넣으면 `onerror` 시 CSS 표지로 자동 대체된다.
+- 김범준 강좌는 2027 시즌 모바일 강좌 페이지 기준이며 2028 시즌 강좌는 공식 페이지 확인이 필요하다(카드 상태 문구에 표기).
