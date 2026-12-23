@@ -5049,7 +5049,7 @@
      },
      "course_lectures": {
       "as_of": "2026-12-22",
-      "note": "대성마이맥 모바일 강좌 페이지의 '강좌구성 N강' 표기 기준(확인일 2026-12-22). 모바일 페이지에 평균 강의시간이 표시되지 않아 페이스 계산에는 avg_fallback_min(45분)을 가정한다. 한석원 알파테크닉 확률과통계는 예약 판매 예정(12/21)으로 링크·강좌 페이지 미오픈이라 제외했다. 배성민은 서비스 종료 표기로 제외했다.",
+      "note": "대성마이맥 모바일 강좌 페이지의 '강좌구성 N강' 표기 기준(확인일 2026-12-22). 모바일 페이지에 평균 강의시간이 표시되지 않아 페이스 계산에는 avg_fallback_min(45분)을 가정한다. 한석원 알파테크닉 확률과통계는 예약 판매 예정(12/21)으로 링크·강좌 페이지 미오픈이라 제외했다. 배성민은 서비스 종료 표기로 제외했다. 김범준(대성마이맥 수학)은 2027 시즌 모바일 강좌 페이지의 강좌구성 N강 기준(확인일 2026-12-23, 2028 시즌 강좌는 미확인).",
       "avg_fallback_min": 45,
       "courses": [
        {
@@ -5584,8 +5584,141 @@
         "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00060696",
         "why": "절대개념 손절. 기본개념 대수.",
         "module": "대수"
+       },
+       {
+        "id": "kbf_sb_math1",
+        "name": "[15개정] Starting Block 수학Ⅰ",
+        "short": "Starting Block 수학Ⅰ",
+        "instructor": "김범준",
+        "lectures_total": 32,
+        "avg_min": null,
+        "basis": "2027 시즌 공식",
+        "status": "2027 시즌 완강 · 2028 시즌 강좌는 공식 페이지 확인 필요",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00057357"
+       },
+       {
+        "id": "kbf_sb_math2",
+        "name": "[15개정] Starting Block 수학Ⅱ",
+        "short": "Starting Block 수학Ⅱ",
+        "instructor": "김범준",
+        "lectures_total": 41,
+        "avg_min": null,
+        "basis": "2027 시즌 공식",
+        "status": "2027 시즌 완강 · 2028 시즌 강좌는 공식 페이지 확인 필요",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00057358"
+       },
+       {
+        "id": "kbf_sb_mi",
+        "name": "[진로선택] Starting Block 미적분Ⅱ (2027ver.)",
+        "short": "Starting Block 미적분Ⅱ",
+        "instructor": "김범준",
+        "lectures_total": 45,
+        "avg_min": null,
+        "basis": "2027 시즌 공식",
+        "status": "2027 시즌 완강 · 2028 시즌 강좌는 공식 페이지 확인 필요",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00057359"
+       },
+       {
+        "id": "kbf_sb_hw",
+        "name": "[15개정] Starting Block 확률과 통계",
+        "short": "Starting Block 확률과통계",
+        "instructor": "김범준",
+        "lectures_total": 38,
+        "avg_min": null,
+        "basis": "2027 시즌 공식",
+        "status": "2027 시즌 완강 · 2028 시즌 강좌는 공식 페이지 확인 필요",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00057360"
+       },
+       {
+        "id": "kbf_ka_math1",
+        "name": "[15개정] KICE Anatomy 수학Ⅰ",
+        "short": "KICE Anatomy 수학Ⅰ",
+        "instructor": "김범준",
+        "lectures_total": 20,
+        "avg_min": null,
+        "basis": "2027 시즌 공식",
+        "status": "2027 시즌 완강 · 2028 시즌 강좌는 공식 페이지 확인 필요",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00057364"
+       },
+       {
+        "id": "kbf_ka_math2",
+        "name": "[15개정] KICE Anatomy 수학Ⅱ",
+        "short": "KICE Anatomy 수학Ⅱ",
+        "instructor": "김범준",
+        "lectures_total": 26,
+        "avg_min": null,
+        "basis": "2027 시즌 공식",
+        "status": "2027 시즌 완강 · 2028 시즌 강좌는 공식 페이지 확인 필요",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00057365"
+       },
+       {
+        "id": "kbf_ka_mi",
+        "name": "[진로선택] KICE Anatomy 미적분Ⅱ (2027ver.)",
+        "short": "KICE Anatomy 미적분Ⅱ",
+        "instructor": "김범준",
+        "lectures_total": 40,
+        "avg_min": null,
+        "basis": "2027 시즌 공식",
+        "status": "2027 시즌 완강 · 2028 시즌 강좌는 공식 페이지 확인 필요",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00057366"
+       },
+       {
+        "id": "kbf_ka_hw",
+        "name": "[15개정] KICE Anatomy 확률과 통계",
+        "short": "KICE Anatomy 확률과통계",
+        "instructor": "김범준",
+        "lectures_total": 17,
+        "avg_min": null,
+        "basis": "2027 시즌 공식",
+        "status": "2027 시즌 완강 · 2028 시즌 강좌는 공식 페이지 확인 필요",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00057367"
+       },
+       {
+        "id": "kbf_th_math1",
+        "name": "[15개정] The Hurdling 수학Ⅰ",
+        "short": "The Hurdling 수학Ⅰ",
+        "instructor": "김범준",
+        "lectures_total": 17,
+        "avg_min": null,
+        "basis": "2027 시즌 공식",
+        "status": "2027 시즌 완강 · 2028 시즌 강좌는 공식 페이지 확인 필요",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00059662"
+       },
+       {
+        "id": "kbf_th_math2",
+        "name": "[15개정] The Hurdling 수학Ⅱ",
+        "short": "The Hurdling 수학Ⅱ",
+        "instructor": "김범준",
+        "lectures_total": 20,
+        "avg_min": null,
+        "basis": "2027 시즌 공식",
+        "status": "2027 시즌 완강 · 2028 시즌 강좌는 공식 페이지 확인 필요",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00059663"
+       },
+       {
+        "id": "kbf_th_mi",
+        "name": "[진로선택] The Hurdling 미적분Ⅱ (2027ver.)",
+        "short": "The Hurdling 미적분Ⅱ",
+        "instructor": "김범준",
+        "lectures_total": 22,
+        "avg_min": null,
+        "basis": "2027 시즌 공식",
+        "status": "2027 시즌 완강 · 2028 시즌 강좌는 공식 페이지 확인 필요",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00059664"
+       },
+       {
+        "id": "kbf_th_hw",
+        "name": "[15개정] The Hurdling 확률과 통계",
+        "short": "The Hurdling 확률과통계",
+        "instructor": "김범준",
+        "lectures_total": 13,
+        "avg_min": null,
+        "basis": "2027 시즌 공식",
+        "status": "2027 시즌 완강 · 2028 시즌 강좌는 공식 페이지 확인 필요",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00059665"
        }
-      ]
+      ],
+      "kbf_updated": "2026-12-23 · 김범준 2027 시즌 모바일 강좌 페이지 실측(강좌구성 N강)"
      },
      "course_plans": {
       "solid1": {
