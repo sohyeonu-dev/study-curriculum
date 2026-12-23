@@ -356,6 +356,6 @@ Playwright(headless Chromium, 모바일 390×844(touch) + 데스크톱 1280×800
 | 핵심 스크린샷 (`screenshots/`) | `v8_mobile_step_korean_selected.png`, `v8_mobile_summary_korean_first.png`, `v8_mobile_summary_math_kbf.png`, `v8_mobile_summary_alloc_last.png`, `v8_mobile_summary_transition.png`, `v8_mobile_step_math_mimac.png`, `v8_mobile_step_math_kbf_selected.png`, `v8_desktop_step_korean_selected.png`, `v8_desktop_summary_korean_first.png`, `v8_desktop_summary_math_kbf.png`, `v8_desktop_summary_alloc_last.png`, `v8_desktop_summary_transition.png` |
 
 ### 남은 메모
-- 과목 화면 카드의 설명 1~2줄은 `TEACHER_BRIEF`(선생님 58명)로 손수 줄였고, 누락된 선생님은 `TEACHER_DESC` 첫 문장+추천 문장에서 자동 폴백한다. 공식 강좌 상세(강수·평균·기간·안내)는 총정리 책 덱에서만 본다.
+- 과목 화면 카드의 설명 1~2줄은 `TEACHER_BRIEF`(실측 DB 선생님 59명 전원)로 손수 줄였고, 누락분이 생기면 `TEACHER_DESC` 첫 문장+추천 문장에서 자동 폴백한다. 공식 강좌 상세(강수·평균·기간·안내)는 총정리 책 덱에서만 본다.
 - 과목 빠른 점프는 긴 거리(예: 1장→29장)에서도 바로 넘어가도록 즉시 스크롤(`behavior:'auto'`), 화살표·키보드는 한 장씩 부드럽게 이동한다.
 - 현강 라이브·독학을 고른 과목은 실측 강좌 데이터가 없어 `트랙` 한 장으로 표시한다.
