@@ -30,6 +30,8 @@
 
   /* ---------------- 상수 ---------------- */
   const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
+  /* v11 — 실제 달력 날짜 매핑: 월(1~12) → 세부 기간 id (PHASE_BY_SUB의 키와 1:1) */
+  const MONTH_TO_SUB = { 12: 'dec', 1: 'jan-feb', 2: 'jan-feb', 3: 'mar-apr', 4: 'mar-apr', 5: 'may', 6: 'jun', 7: 'jul-aug', 8: 'jul-aug', 9: 'sep-oct', 10: 'sep-oct', 11: 'nov' };
   const WEEKEND = ['토', '일'];
   const SUBJ_KEYS = ['korean', 'math', 'english', 'social', 'science'];
   const SUBJ_NAME = { korean: '국어', math: '수학', english: '영어', social: '통합사회', science: '통합과학' };
@@ -297,7 +299,8 @@
     quarter: 'Q1', subperiod: 'dec', weekIdx: 0, naesinWeekIdx: 0,
     bandView: null, day: null, paidPreview: false, sourcesOpen: {},
     stepIdx: 0, stepDir: null, flowDone: false, summaryEnter: false,
-    dayPicked: false, dayStamp: null, deckPos: {}, adminSel: null, adminTab: 'dash'
+    dayPicked: false, dayStamp: null, deckPos: {}, adminSel: null, adminTab: 'dash',
+    lastCalendarDay: null, weekManual: false
   };
 
   let DB = null;
@@ -327,6 +330,25 @@
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.from((root || document).querySelectorAll(sel)); }
   function todayIdx() { return (new Date().getDay() + 6) % 7; } // 월=0
+
+  /* ---------------- v11: 실제 달력 날짜 유틸 ---------------- */
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function dateKeyOf(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+  /* 오늘 날짜 → { quarter, subperiod, weekIdx(0~3), dayIdx(월=0), year, month, date } */
+  function calendarPosition(date) {
+    const now = date || new Date();
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const month = d.getMonth() + 1;
+    const day = d.getDate();
+    const subperiod = MONTH_TO_SUB[month] || 'dec';
+    const quarter = String(PHASE_BY_SUB[subperiod] || 'Q1_12월').split('_')[0];
+    const weekIdx = day <= 7 ? 0 : day <= 14 ? 1 : day <= 21 ? 2 : 3;
+    return { quarter, subperiod, weekIdx, dayIdx: (d.getDay() + 6) % 7, year: d.getFullYear(), month, date: day };
+  }
+  function mondayOfDate(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+  function addDaysDate(d, n) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; }
+  function mdText(d) { return `${d.getMonth() + 1}/${d.getDate()}`; }
+  function fullDateText(d) { return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${DAYS[(d.getDay() + 6) % 7]})`; }
   function effGrade(g) { const n = Number(g); return (!n || n < 1 || n > 9) ? 9 : n; }
   function gradeText(subject, raw) { const n = Number(raw); if (!n) return '모름/노베'; return subject === 'english' ? `영어 ${n}등급` : `${n}등급`; }
   function subjShortGrade(raw) { const n = Number(raw); return n ? `${n}` : '?'; }
@@ -2305,6 +2327,7 @@
         chips: state.chips, activeSubject: state.activeSubject, platformTab: state.platformTab,
         quarter: state.quarter, subperiod: state.subperiod,
         weekIdx: state.weekIdx, naesinWeekIdx: state.naesinWeekIdx,
+        lastCalendarDay: state.lastCalendarDay, weekManual: !!state.weekManual,
         stepIdx: state.stepIdx, flowDone: state.flowDone,
         view: state.view === 'analyzing' ? 'steps' : state.view
       }));
@@ -2354,6 +2377,8 @@
       if (s.subperiod) state.subperiod = s.subperiod;
       if (typeof s.weekIdx === 'number') state.weekIdx = Math.max(0, Math.min(3, s.weekIdx));
       if (typeof s.naesinWeekIdx === 'number') state.naesinWeekIdx = Math.max(0, s.naesinWeekIdx);
+      if (typeof s.lastCalendarDay === 'string') state.lastCalendarDay = s.lastCalendarDay;
+      if (typeof s.weekManual === 'boolean') state.weekManual = s.weekManual;
       if (typeof s.flowDone === 'boolean') state.flowDone = s.flowDone;
       if (typeof s.stepIdx === 'number') state.stepIdx = Math.max(0, Math.min(STEP_COUNT - 1, s.stepIdx));
       // 저장된 상태 재방문: 이미 분석을 마친 화면(플랫폼 선택·스텝·로드맵·주간)이면 그 화면으로 돌아온다
@@ -2731,6 +2756,7 @@
     const f = flat.find((x) => x.qid === qid);
     if (!f) return;
     state.quarter = f.qid; state.subperiod = f.spid; state.weekIdx = f.weekIdx;
+    state.weekManual = true;
     state.dayPicked = false; state.day = null;
     ensureValidDrill(); saveState();
     rerender(false); window.scrollTo(0, 0);
@@ -2745,6 +2771,7 @@
     if (next === idx) return;
     const f = flat[next];
     state.quarter = f.qid; state.subperiod = f.spid; state.weekIdx = f.weekIdx;
+    state.weekManual = true;
     state.dayPicked = false; state.day = null;
     ensureValidDrill(); saveState();
     if (state.view === 'weekly') { rerender(false); window.scrollTo(0, 0); }
@@ -4125,6 +4152,8 @@
   function startAnalysis() {
     if (analysisTimer) { clearTimeout(analysisTimer); analysisTimer = null; }
     const t = $('#toast'); if (t) t.classList.remove('show');
+    // v11 — 입력 화면에서 새로 '맞춤 커리큘럼 짜기'로 진입하면 오늘 날짜 기준 주차·요일이 기본
+    applyCalendarToday();
     state.view = 'analyzing';
     state.stepIdx = 0;
     render();
@@ -4661,7 +4690,7 @@
   }
   function taskAriaChecked(mark) { return mark === 'done' ? 'true' : mark === 'half' ? 'mixed' : 'false'; }
   function taskStateLabel(mark) { return mark === 'done' ? '했다' : mark === 'half' ? '일부' : mark === 'miss' ? '못 했다' : '안 함'; }
-  function todayStamp() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
+  function todayStamp() { return dateKeyOf(new Date()); }
   function todayPlanDayIdx(plan) {
     const pl = plan || buildWeekPlan();
     const today = DAYS[todayIdx()];
@@ -4674,7 +4703,18 @@
      ========================================================= */
   function loadMemoStore() { try { return JSON.parse(localStorage.getItem('curri_memo_v1') || '{}') || {}; } catch (e) { return {}; } }
   function saveMemoStore(store) { try { localStorage.setItem('curri_memo_v1', JSON.stringify(store)); } catch (e) { /* ignore */ } }
-  function memoKeyOf(plan, day) { return `${plan.key}|${day.day}`; }
+  function memoKeyOf(plan, day, dateK) { return dateK ? `${plan.key}|${day.day}|${dateK}` : `${plan.key}|${day.day}`; }
+  /* v11 — 날짜별 메모 키(YYYY-MM-DD). v9 레거시 키(날짜 없음)는 오늘 슬롯에 한해 이어받는다. */
+  function memoValueOf(store, plan, day, dateK) {
+    if (!day) return '';
+    const k = memoKeyOf(plan, day, dateK);
+    if (store[k] !== undefined) return store[k];
+    if (dateK && dateK === todayStamp()) {
+      const legacy = memoKeyOf(plan, day, null);
+      if (store[legacy] !== undefined) return store[legacy];
+    }
+    return '';
+  }
   function yearFlatWeeks() {
     const out = [];
     ((DB.csat_year_roadmap && DB.csat_year_roadmap.quarters) || []).forEach((q) => {
@@ -4683,6 +4723,42 @@
       });
     });
     return out;
+  }
+  function yearFlatIndex(qid, spid, weekIdx) {
+    return yearFlatWeeks().findIndex((x) => x.qid === qid && x.spid === spid && x.weekIdx === (weekIdx | 0));
+  }
+  /* v11 — 화면에 보여줄 주차의 실제 달력 날짜(월~일). 오늘 날짜로 매핑한 위치에서 주차가 ±n칸 움직이면 날짜도 ±7n일 움직인다. */
+  function calendarWeekInfo(now) {
+    const src = now || new Date();
+    const today = new Date(src.getFullYear(), src.getMonth(), src.getDate());
+    const cp = calendarPosition(today);
+    const anchorIdx = yearFlatIndex(cp.quarter, cp.subperiod, cp.weekIdx);
+    const displayIdx = yearFlatIndex(state.quarter, state.subperiod, state.weekIdx);
+    const delta = (anchorIdx >= 0 && displayIdx >= 0) ? (displayIdx - anchorIdx) : 0;
+    const monday = addDaysDate(mondayOfDate(today), delta * 7);
+    const days = DAYS.map((_, i) => addDaysDate(monday, i));
+    return {
+      today, todayKey: dateKeyOf(today), cp, anchorIdx, displayIdx, delta, monday, days,
+      isCurrent: anchorIdx >= 0 && displayIdx >= 0 && delta === 0,
+      todayInWeek: dateKeyOf(monday) === dateKeyOf(mondayOfDate(today))
+    };
+  }
+  /* 오늘 날짜 기준(분기·세부 기간·주차·요일)으로 위치를 맞춘다. 같은 날 사용자가 직접 옮긴 탐색은 weekManual로 구분한다. */
+  function applyCalendarToday() {
+    const cp = calendarPosition();
+    state.quarter = cp.quarter;
+    state.subperiod = cp.subperiod;
+    state.weekIdx = cp.weekIdx;
+    state.lastCalendarDay = todayStamp();
+    state.weekManual = false;
+    state.dayPicked = false;
+    state.day = cp.dayIdx;
+    state.dayStamp = todayStamp();
+    ensureValidDrill();
+  }
+  function openWeeklyDefault() {
+    if (!state.weekManual) applyCalendarToday();
+    go('weekly');
   }
   function weeklyDonutHTML(plan, p, day, items) {
     if (!day || day.academy || !items.length) {
@@ -4734,11 +4810,18 @@
       </div>
     </div>`;
   }
-  function weeklyMemoHTML(plan, day) {
+  function weeklyMemoHTML(plan, day, cal) {
     const store = loadMemoStore();
-    const val = store[memoKeyOf(plan, day && day.day ? day : (plan.days[state.day] || plan.days[0]))] || '';
+    const info = cal || calendarWeekInfo();
+    const dObj = day && day.day ? day : (plan.days[state.day] || plan.days[0]);
+    const diRaw = dObj ? DAYS.indexOf(dObj.day) : 0;
+    const di = diRaw >= 0 ? diRaw : 0;
+    const dateObj = info && info.days ? info.days[di] : null;
+    const dateK = dateObj ? dateKeyOf(dateObj) : '';
+    const val = memoValueOf(store, plan, dObj, dateK);
+    const dateLabel = dateObj && dObj ? `${mdText(dateObj)} (${dObj.day})` : '';
     return `<div class="card v9-memoc" data-testid="weekly-memo-card">
-      <div class="v9-donut-head"><div class="section-title">${I.note} 오늘의 복습·오답 메모</div><span class="v9-donut-sub">자동 저장</span></div>
+      <div class="v9-donut-head"><div class="section-title">${I.note} 오늘의 복습·오답 메모</div><span class="v9-donut-sub" data-testid="weekly-memo-date">자동 저장${dateLabel ? ` · ${esc(dateLabel)}` : ''}</span></div>
       <textarea id="weekly-memo" class="v9-memo" data-testid="weekly-memo" rows="2" maxlength="240" placeholder="오늘 막힌 문제·내일 다시 볼 것 한 줄">${esc(val)}</textarea>
     </div>`;
   }
@@ -4762,15 +4845,20 @@
     const cur = idx >= 0 ? flat[idx] : null;
     const prevDisabled = idx <= 0;
     const nextDisabled = idx < 0 || idx >= flat.length - 1;
+    const cal = calendarWeekInfo();
+    const dateText = cal.isCurrent
+      ? `오늘 ${fullDateText(cal.today)}`
+      : `${mdText(cal.days[0])} (${DAYS[0]}) ~ ${mdText(cal.days[6])} (${DAYS[6]})`;
     return `<div class="card v9-yearpos" data-testid="weekly-year-position">
       <div class="v9-donut-head"><div class="section-title">${I.cal} 1년 중 지금 위치</div><span class="v9-donut-sub" data-testid="weekly-year-pos-label">${esc(cur ? cur.label : `${curQ} 진행 중`)} · ${pos}/${total}주</span></div>
       <div class="v9-yp-flow" data-testid="weekly-year-qflow">${pills}</div>
       <div class="v9-yp-bar" role="progressbar" aria-valuemin="1" aria-valuemax="${total}" aria-valuenow="${pos}"><i style="width:${Math.round(pos / total * 100)}%"></i></div>
-      <div class="v9-yp-now">지금: <b>${esc(curQ)} ${esc(Q_SHORT[curQ])}</b> · ${esc(cur ? `${cur.spLabel} ${cur.weekNo}주차` : plan.weekLabel)}</div>
+      <div class="v9-yp-now">지금: <b>${esc(curQ)} ${esc(Q_SHORT[curQ])}</b> · ${esc(cur ? `${cur.spLabel} ${cur.weekNo}주차` : plan.weekLabel)}<br><span class="v9-yp-date" data-testid="weekly-year-date">${esc(dateText)}</span></div>
       <div class="v9-yp-nav">
         <button type="button" class="btn btn-soft btn-sm" data-action="week-nav" data-dir="-1" data-testid="weekly-week-prev" ${prevDisabled ? 'disabled' : ''}>← 이전 주차</button>
         <button type="button" class="btn btn-soft btn-sm" data-action="week-nav" data-dir="1" data-testid="weekly-week-next" ${nextDisabled ? 'disabled' : ''}>다음 주차 →</button>
       </div>
+      <button type="button" class="btn btn-ghost btn-sm v9-yp-today" data-action="week-today" data-testid="weekly-today-btn">오늘로 돌아가기 · ${mdText(cal.today)} (${DAYS[cal.cp.dayIdx]})</button>
     </div>`;
   }
 
@@ -4783,7 +4871,7 @@
       state.day = todayPlanDayIdx(plan);
     }
     const disp = displayedDays(plan, p);
-    const tIdx = todayIdx();
+    const cal = calendarWeekInfo();
 
     if (plan.locked) {
       $('#main').innerHTML = `
@@ -4807,17 +4895,21 @@
       const dc = taskCounts(p, d.items);
       const dn = dc.done;
       const allDone = cnt > 0 && dn === cnt;
+      const dDate = cal.days[i] || cal.days[0];
+      const isTodayTab = dateKeyOf(dDate) === cal.todayKey;
       const cls = ['day-tab'];
       if (i === state.day) cls.push('active');
       if (d.academy) cls.push('academy');
       if (allDone) cls.push('all-done');
-      if (i === tIdx) cls.push('today');
-      return `<button type="button" class="${cls.join(' ')}" data-action="set-day" data-day="${i}" aria-pressed="${i === state.day}" data-testid="day-tab-${i}">
-        <span>${d.day}</span><span class="dt-count">${d.academy ? '학원' : `${fmtHalf(dc.score)}/${cnt}`}</span><span class="dt-dot"></span>
+      if (isTodayTab) cls.push('today');
+      return `<button type="button" class="${cls.join(' ')}" data-action="set-day" data-day="${i}" data-date="${dateKeyOf(dDate)}" aria-pressed="${i === state.day}" data-testid="day-tab-${i}" aria-label="${esc(`${d.day}요일 ${mdText(dDate)}${isTodayTab ? ' 오늘' : ''}`)}">
+        <span class="dt-dow">${d.day}</span><span class="dt-date" data-testid="day-date-${i}">${mdText(dDate)}</span>${isTodayTab ? '<span class="dt-today">오늘</span>' : ''}<span class="dt-count">${d.academy ? '학원' : `${fmtHalf(dc.score)}/${cnt}`}</span><span class="dt-dot"></span>
       </button>`;
     }).join('');
 
     const day = disp[state.day] || disp[0];
+    const dayDate = cal.days[state.day] || cal.days[0];
+    const dayIsToday = dateKeyOf(dayDate) === cal.todayKey;
     const dayItems = day.items;
     const dayCounts = taskCounts(p, dayItems);
     const dayHours = round1(dayItems.reduce((a, it) => a + (Number(it.hours) || 0), 0));
@@ -4856,13 +4948,25 @@
       ${p.carry.map((c) => `<div class="note-block" style="margin-bottom:5px">${I.arrow}<div>${esc(c.text)} <span class="muted tiny">(${fmtN(c.hours)}h · ${esc(c.from)}요일에서)</span></div></div>`).join('')}
     </div>` : '';
 
+    const spNow = currentCsat().sp;
+    const weekNoNow = (plan.week && plan.week.week) || (state.weekIdx + 1);
+    const weeklyTitle = `${state.quarter} · ${spNow.label} ${weekNoNow}주차 · ${DAYS[state.day]}`;
+    const rangeText = `${mdText(cal.days[0])} (${DAYS[0]}) ~ ${mdText(cal.days[6])} (${DAYS[6]})`;
+    const todayChip = cal.isCurrent
+      ? `<span class="wdb-today" data-testid="weekly-today-date">오늘 ${esc(fullDateText(cal.today))}</span>`
+      : `<button type="button" class="wdb-today wdb-back" data-action="week-today" data-testid="weekly-today-inline">오늘 ${mdText(cal.today)} (${DAYS[cal.cp.dayIdx]})로 돌아가기</button>`;
+
     $('#main').innerHTML = `
       <div class="weekly-wrap">
         <div>
           <div class="card weekly-hero">
             <div class="weekly-top">
-              <div class="weekly-title">${esc(plan.weekLabel)}</div>
+              <div class="weekly-title" data-testid="weekly-title">${esc(weeklyTitle)}</div>
               <div class="weekly-pct" id="weekly-pct">${pct}%</div>
+            </div>
+            <div class="weekly-datebar" data-testid="weekly-datebar">
+              <span class="wdb-range" data-testid="weekly-date-range">${esc(rangeText)}</span>
+              ${todayChip}
             </div>
             <div class="progress-meta">
               <span id="progress-text" data-testid="progress-text"><b>${total}개 중 ${fmtHalf(tc.score)}개 완료</b></span>
@@ -4884,14 +4988,14 @@
         <div>
           <div class="day-panel" data-testid="day-panel">
             <div class="day-head">
-              <span class="day-head-title">${day.day}요일${state.day === tIdx ? ' · 오늘' : ''}</span>
+              <span class="day-head-title" data-testid="day-head-title">${day.day}요일 · ${mdText(dayDate)}${dayIsToday ? ' (오늘)' : ''}</span>
               <span class="day-head-meta">${day.academy ? '학원 (자동 비움)' : `${dayItems.length}개 · ${fmtN(dayHours)}h${dayItems.length ? ` · ○${dayCounts.done} △${dayCounts.half} ✕${dayCounts.miss}` : ''}`}</span>
             </div>
             <div style="margin-top:8px">${panel}</div>
             <div class="task-legend" data-testid="task-legend"><span class="lg done">○ 했다</span><span class="lg half">△ 일부</span><span class="lg miss">✕ 못 했다</span><span class="lg hint">누를 때마다 ○ → △ → ✕ → 빈칸 순서로 바뀝니다</span></div>
           </div>
           <div id="weekly-donut-wrap">${weeklyDonutHTML(plan, p, day, dayItems)}</div>
-          ${weeklyMemoHTML(plan, day)}
+          ${weeklyMemoHTML(plan, day, cal)}
           ${weeklyYearPosHTML(plan)}
           ${carryHTML}
           <div class="weekly-footer">
@@ -5537,6 +5641,11 @@
       case 'admin-pw-submit': { submitAdminPassword(); break; }
       case 'admin-pw-close': { closeAdminModal(); break; }
       case 'week-nav': { navWeek(Number(btn.getAttribute('data-dir')) || 1); break; }
+      case 'week-today': {
+        applyCalendarToday(); saveState(); rerender(false); window.scrollTo(0, 0);
+        toast(`오늘 ${mdText(new Date())} (${DAYS[todayIdx()]})로 돌아왔어요.`, 1800);
+        break;
+      }
       case 'week-jump-q': { jumpWeekQuarter(btn.getAttribute('data-qid')); break; }
       case 'admin-reset-state': {
         try { localStorage.removeItem('curri_state_v1'); } catch (err) { /* ignore */ }
@@ -5608,7 +5717,7 @@
       case 'replay-insights': { goStep(0); break; }
       case 'open-summary': { goStep(STEP_COUNT - 1); break; }
       case 'summary-to-roadmap': { go('roadmap'); break; }
-      case 'summary-to-weekly': { go('weekly'); break; }
+      case 'summary-to-weekly': { openWeeklyDefault(); break; }
       case 'jump-insights': { goStep(0); break; }
       case 'toggle-academy': {
         const d = btn.getAttribute('data-day');
@@ -5655,6 +5764,7 @@
         state.quarter = btn.getAttribute('data-value');
         const q = $quarterById(state.quarter);
         state.subperiod = q.subperiods[0].id; state.weekIdx = 0;
+        state.weekManual = true;
         saveState();
         rerender(true);
         if (btn.getAttribute('data-from') === 'year') {
@@ -5665,16 +5775,18 @@
       }
       case 'set-subperiod': {
         state.subperiod = btn.getAttribute('data-value'); state.weekIdx = 0;
+        state.weekManual = true;
         rerender(true); break;
       }
       case 'toggle-week': {
         const w = Number(btn.getAttribute('data-week'));
         state.weekIdx = (state.weekIdx === w) ? -1 : w;
         if (state.weekIdx === -1) state.weekIdx = w; // 아코디언: 항상 하나는 열림
+        state.weekManual = true;
         rerender(true); break;
       }
       case 'open-week': {
-        state.weekIdx = Number(btn.getAttribute('data-week')); saveState(); go('weekly'); break;
+        state.weekIdx = Number(btn.getAttribute('data-week')); state.weekManual = true; saveState(); go('weekly'); break;
       }
       case 'open-naesin-week': {
         state.naesinWeekIdx = Number(btn.getAttribute('data-week')); saveState(); rerender(true); break;
@@ -5683,7 +5795,7 @@
         state.naesinWeekIdx = Number(btn.getAttribute('data-week')); saveState(); go('weekly'); break;
       }
       case 'open-current-weekly': {
-        go('weekly'); break;
+        openWeeklyDefault(); break;
       }
       case 'set-naesin-daytype': {
         state.naesinDayType = btn.getAttribute('data-value'); rerender(true); break;
@@ -5719,8 +5831,14 @@
       const day = plan.days[state.day] || plan.days[0];
       if (day) {
         const store = loadMemoStore();
-        const k = memoKeyOf(plan, day);
+        const cal = calendarWeekInfo();
+        const di = Math.max(0, DAYS.indexOf(day.day));
+        const dateK = cal.days[di] ? dateKeyOf(cal.days[di]) : '';
+        const k = memoKeyOf(plan, day, dateK);
+        const legacy = memoKeyOf(plan, day, null);
         if (el.value && el.value.trim()) store[k] = el.value.slice(0, 240); else delete store[k];
+        // 오늘 슬롯에 남아 있던 v9 레거시 키는 새 날짜 키로 옮긴다
+        if (dateK && dateK === todayStamp() && legacy !== k) delete store[legacy];
         saveMemoStore(store);
       }
       return;
@@ -5829,6 +5947,13 @@
     loadProgress();
     ensureValidDrill();
 
+    // v11 — 실제 달력 날짜 기준: 저장 상태가 없거나(첫 접속) 날짜가 바뀐 새 날 첫 접속이면 오늘 위치로 맞춘다.
+    // 같은 날 이미 맞춰 둔 상태(state.lastCalendarDay === 오늘)면 사용자가 옮긴 주차·분기를 그대로 둔다.
+    if (state.lastCalendarDay !== todayStamp()) {
+      applyCalendarToday();
+      saveState();
+    }
+
     // v10 — 로그인/회원가입 게이트 제거: 접속 즉시 기존 커리 진단(입력) 화면
     if (state.view === 'login' || !['input', 'analyzing', 'steps', 'roadmap', 'weekly'].includes(state.view)) state.view = 'input';
 
@@ -5851,7 +5976,7 @@
       });
     }
     // 테스트/디버그용
-    window.__curri = { state, computeAllocation, computeNaesinAlloc, buildWeekPlan, displayedDays, getProgress, platformsOf, platformsText, subjectTimeInfo, findChip, chipForGrade, goStep, teacherListFor, teacherRanking, selectedTeacherOf, teacherPlanFor, applyTeacherSelection, annualScheduleFor, yearFlatWeeks, courseDayTextAt, shasum: sha256Hex, DB: () => DB };
+    window.__curri = { state, computeAllocation, computeNaesinAlloc, buildWeekPlan, displayedDays, getProgress, platformsOf, platformsText, subjectTimeInfo, findChip, chipForGrade, goStep, teacherListFor, teacherRanking, selectedTeacherOf, teacherPlanFor, applyTeacherSelection, annualScheduleFor, yearFlatWeeks, courseDayTextAt, calendarPosition, calendarWeekInfo, applyCalendarToday, shasum: sha256Hex, DB: () => DB };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

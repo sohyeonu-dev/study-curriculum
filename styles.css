@@ -1838,3 +1838,18 @@ body.login-mode .container { max-width: none; padding: 0; }
 .weekly-qflow em { font-style: normal; color: #CBD5E1; font-size: 9px; font-weight: 800; }
 .wqf-now { margin-left: auto; font-size: 10.5px; font-weight: 800; color: var(--blue-dark); }
 button.v9-yp-q { border: 0; cursor: pointer; font-family: inherit; }
+
+/* ---------- v11: 실제 달력 날짜 (요일 탭 날짜 · 주간 헤더 날짜 · 오늘로 돌아가기) ---------- */
+.day-tab { padding: 7px 0 7px; gap: 1px; }
+.day-tab .dt-dow { font-size: 13px; line-height: 1.15; }
+.day-tab .dt-date { font-size: 10px; font-weight: 700; color: var(--sub); line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; white-space: nowrap; }
+.day-tab.active .dt-date { color: rgba(255, 255, 255, .92); }
+.day-tab .dt-today { font-size: 8.5px; font-weight: 800; color: #EA580C; line-height: 1; letter-spacing: -0.02em; }
+.day-tab.active .dt-today { color: #FFD8A8; }
+.day-tab.academy .dt-date { color: inherit; opacity: .75; }
+.weekly-datebar { display: flex; align-items: center; justify-content: space-between; gap: 5px 8px; flex-wrap: wrap; margin-top: 5px; font-size: 11.5px; font-weight: 700; color: var(--sub); }
+.wdb-range { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wdb-today { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; background: var(--blue-weak); color: var(--blue-dark); font-size: 11px; font-weight: 800; white-space: nowrap; line-height: 1.5; }
+button.wdb-back { border: 1px dashed var(--blue-line); cursor: pointer; font-family: inherit; }
+.v9-yp-date { display: inline-block; margin-top: 2px; font-weight: 800; color: var(--blue-dark); }
+.v9-yp-today { width: 100%; margin-top: 7px; min-height: 36px; font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 10px; }
