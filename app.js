@@ -2357,7 +2357,7 @@
       if (typeof s.flowDone === 'boolean') state.flowDone = s.flowDone;
       if (typeof s.stepIdx === 'number') state.stepIdx = Math.max(0, Math.min(STEP_COUNT - 1, s.stepIdx));
       // 저장된 상태 재방문: 이미 분석을 마친 화면(플랫폼 선택·스텝·로드맵·주간)이면 그 화면으로 돌아온다
-      if (s.flowDone && typeof s.view === 'string' && ['steps', 'roadmap', 'weekly', 'admin'].indexOf(s.view) >= 0) { state.view = s.view; state.savedView = s.view; }
+      if (s.flowDone && typeof s.view === 'string' && ['steps', 'roadmap', 'weekly'].indexOf(s.view) >= 0) { state.view = s.view; state.savedView = s.view; }
       else if (s.flowDone && s.view === 'platform') { state.view = 'steps'; state.savedView = 'steps'; }
     } catch (e) { /* 무시 */ }
   }
@@ -2669,10 +2669,8 @@
   }
 
   /* =========================================================
-     v9 — 로그인/회원가입 게이트 (localStorage SHA-256) · 관리자 비밀번호 잠금(1105)
+     관리자 비밀번호 잠금(1105) — 로그인/회원가입 게이트는 제거(v10)
      ========================================================= */
-  const USERS_KEY = 'curri_users_v1';
-  const SESSION_KEY = 'curri_session_v1';
   const ADMIN_SESS_KEY = 'curri_admin_unlocked';
   const ADMIN_PW_SHA256 = '47c5fbf51c636da0b48309ad799e2e4d0443b9c25b055c6b762d6b6f6d95fc52';
   function sha256Hex(text) {
@@ -2691,86 +2689,6 @@
         } else fallback();
       } catch (e) { fallback(); }
     });
-  }
-  function loadUsers() { try { return JSON.parse(localStorage.getItem(USERS_KEY) || '{}') || {}; } catch (e) { return {}; } }
-  function saveUsers(u) { try { localStorage.setItem(USERS_KEY, JSON.stringify(u)); } catch (e) { /* ignore */ } }
-  function loadSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; } }
-  function saveSession(sess) { try { if (sess) localStorage.setItem(SESSION_KEY, JSON.stringify(sess)); else localStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ } }
-  function userDisplayName() { return (state.session && (state.session.nickname || state.session.userId)) || ''; }
-  function renderLogin() {
-    state.loginTab = state.loginTab === 'signup' ? 'signup' : 'login';
-    const tab = state.loginTab;
-    const body = tab === 'signup'
-      ? `<div class="login-field"><label for="signup-id">아이디 또는 이메일</label><input id="signup-id" data-testid="signup-id" type="text" autocomplete="username" placeholder="예: sohyeonu5 또는 me@mail.com"></div>
-         <div class="login-field"><label for="signup-pw">비밀번호 <small>4자 이상</small></label><input id="signup-pw" data-testid="signup-pw" type="password" autocomplete="new-password" placeholder="4자 이상"></div>
-         <div class="login-field"><label for="signup-pw2">비밀번호 확인</label><input id="signup-pw2" data-testid="signup-pw2" type="password" autocomplete="new-password" placeholder="한 번 더 입력"></div>
-         <div class="login-field"><label for="signup-nick">닉네임 <small>선택</small></label><input id="signup-nick" data-testid="signup-nick" type="text" placeholder="헤더에 표시할 이름"></div>
-         <div class="login-error" id="signup-error" data-testid="signup-error" hidden></div>
-         <button type="button" class="login-submit" data-action="signup-submit" data-testid="signup-submit">가입하고 시작하기</button>`
-      : `<div class="login-field"><label for="login-id">아이디 또는 이메일</label><input id="login-id" data-testid="login-id" type="text" autocomplete="username" placeholder="가입한 아이디"></div>
-         <div class="login-field"><label for="login-pw">비밀번호</label><input id="login-pw" data-testid="login-pw" type="password" autocomplete="current-password" placeholder="비밀번호"></div>
-         <div class="login-error" id="login-error" data-testid="login-error" hidden></div>
-         <button type="button" class="login-submit" data-action="login-submit" data-testid="login-submit">로그인</button>`;
-    $('#main').innerHTML = `<div class="login-screen" data-testid="login-screen">
-      <div class="login-box">
-        <div class="login-brand"><span class="brand-mark">${I.logo}</span><b>커리 진단</b><small>수능 1년 · 4분기 완주 커리큘럼</small></div>
-        <h1 class="login-title">${tab === 'signup' ? '수능 1년, 지금 시작해요' : '다시 오셨네요'}</h1>
-        <p class="login-lead">${tab === 'signup' ? '계정을 만들면 내 진단·1년 로드맵·주간 체크가 이 브라우저에 이어져요.' : '로그인하고 내 맞춤 커리큘럼으로 바로 이어가세요.'}</p>
-        <div class="login-tabs" role="tablist">
-          <button type="button" class="login-tab ${tab === 'login' ? 'on' : ''}" data-action="login-tab" data-tab="login" data-testid="login-tab-login" role="tab" aria-selected="${tab === 'login'}">로그인</button>
-          <button type="button" class="login-tab ${tab === 'signup' ? 'on' : ''}" data-action="login-tab" data-tab="signup" data-testid="login-tab-signup" role="tab" aria-selected="${tab === 'signup'}">회원가입</button>
-        </div>
-        <div class="login-form" data-testid="login-form-${tab}">${body}</div>
-        <div class="login-foot"><span>정적 사이트 · 계정과 기록은 이 브라우저(localStorage)에만 저장됩니다.</span><button type="button" class="login-admin-link" data-action="login-admin-link" data-testid="login-admin-link">관리자</button></div>
-      </div>
-    </div>`;
-  }
-  function loginError(id, msg) {
-    const el = $('#' + id);
-    if (!el) return;
-    if (msg) { el.textContent = msg; el.hidden = false; } else { el.hidden = true; el.textContent = ''; }
-  }
-  async function doLogin() {
-    const id = (($('#login-id') || {}).value || '').trim();
-    const pw = (($('#login-pw') || {}).value || '');
-    if (!id || !pw) { loginError('login-error', '아이디와 비밀번호를 모두 입력해 주세요.'); return; }
-    const users = loadUsers();
-    const u = users[id];
-    if (!u) { loginError('login-error', '아이디 또는 비밀번호가 맞지 않아요.'); return; }
-    const hash = await sha256Hex(id + ':' + pw);
-    if (hash !== u.pwHash) { loginError('login-error', '아이디 또는 비밀번호가 맞지 않아요.'); return; }
-    state.session = { userId: id, nickname: u.nickname || '' };
-    saveSession(state.session);
-    const target = (state.flowDone && state.savedView && ['steps', 'roadmap', 'weekly', 'input'].indexOf(state.savedView) >= 0) ? state.savedView : 'input';
-    state.view = target;
-    toast(`${u.nickname || id}님, 로그인했습니다.`, 2400);
-    rerender(false); window.scrollTo(0, 0);
-  }
-  async function doSignup() {
-    const id = (($('#signup-id') || {}).value || '').trim();
-    const pw = (($('#signup-pw') || {}).value || '');
-    const pw2 = (($('#signup-pw2') || {}).value || '');
-    const nick = (($('#signup-nick') || {}).value || '').trim();
-    if (!id) { loginError('signup-error', '아이디 또는 이메일을 입력해 주세요.'); return; }
-    if (pw.length < 4) { loginError('signup-error', '비밀번호는 4자 이상으로 만들어 주세요.'); return; }
-    if (pw !== pw2) { loginError('signup-error', '비밀번호 확인이 일치하지 않아요.'); return; }
-    const users = loadUsers();
-    if (users[id]) { loginError('signup-error', '이미 가입된 아이디예요. 로그인 탭에서 들어와 주세요.'); return; }
-    const hash = await sha256Hex(id + ':' + pw);
-    users[id] = { id, nickname: nick, pwHash: hash, createdAt: new Date().toISOString() };
-    saveUsers(users);
-    state.session = { userId: id, nickname: nick };
-    saveSession(state.session);
-    state.view = 'input';
-    toast(`${nick || id}님, 가입 완료 — 바로 시작합니다.`, 2600);
-    rerender(false); window.scrollTo(0, 0);
-  }
-  function doLogout() {
-    state.session = null;
-    saveSession(null);
-    try { sessionStorage.removeItem(ADMIN_SESS_KEY); } catch (e) { /* ignore */ }
-    state.view = 'login'; state.loginTab = 'login';
-    render(); window.scrollTo(0, 0);
   }
   function openAdminModal() {
     if ($('#admin-pw-modal')) return;
@@ -2840,7 +2758,6 @@
   function renderTopbar() {
     const el = $('#topbar');
     const v = state.view;
-    const userBtn = state.session ? `<button class="topbar-user" data-action="logout" data-testid="logout-btn" title="로그아웃"><span class="tu-name">${esc(userDisplayName())}</span><span class="tu-out"> · 로그아웃</span></button>` : '';
     let inner;
     if (v === 'login') {
       inner = '';
@@ -2850,7 +2767,7 @@
           <span class="brand-mark">${I.logo}</span>
           <span>커리 진단<small>고교 맞춤 커리큘럼 · 수능 1년</small></span>
         </div>
-        <div class="topbar-right">${userBtn}<button class="topbar-admin" data-action="go-admin" data-testid="topbar-admin" aria-label="관리자 화면">관리자</button></div>
+        <div class="topbar-right"><button class="topbar-admin" data-action="go-admin" data-testid="topbar-admin" aria-label="관리자 화면">관리자</button></div>
       </div>`;
     } else if (v === 'analyzing' || v === 'steps') {
       inner = `<div class="topbar-inner"></div>`;
@@ -2858,7 +2775,6 @@
       inner = `<div class="topbar-inner">
         <button class="icon-btn" data-action="back" aria-label="뒤로 가기">${I.back}</button>
         <div class="topbar-title">관리자<small>DB 탐색 · 상태 보기 · 메모</small></div>
-        <div class="topbar-right">${userBtn}</div>
       </div>`;
     } else {
       const title = v === 'roadmap' ? '맞춤 학습 로드맵' : '주간 체크리스트';
@@ -2866,7 +2782,7 @@
       inner = `<div class="topbar-inner">
         <button class="icon-btn" data-action="back" aria-label="뒤로 가기">${I.back}</button>
         <div class="topbar-title">${title}<small>${esc(sub)}</small></div>
-        <div class="topbar-right">${userBtn}
+        <div class="topbar-right">
         <button class="topbar-admin" data-action="go-admin" data-testid="topbar-admin" aria-label="관리자 화면">관리자</button>
         <button class="topbar-paid ${state.paidPreview ? 'on' : ''}" data-action="toggle-paid" aria-pressed="${state.paidPreview}" title="유료 전환 미리보기">
           <span>유료 미리보기</span><span class="switch ${state.paidPreview ? 'on' : ''}"></span>
@@ -5518,9 +5434,7 @@
     const stepsMode = state.view === 'steps' || state.view === 'analyzing';
     document.body.classList.toggle('steps-mode', stepsMode);
     document.body.classList.toggle('admin-mode', state.view === 'admin');
-    document.body.classList.toggle('login-mode', state.view === 'login');
     renderTopbar();
-    if (state.view === 'login') { renderLogin(); return; }
     if (state.view === 'input') renderInput();
     else if (state.view === 'analyzing') renderAnalyzing();
     else if (state.view === 'steps') renderStepFlow();
@@ -5622,11 +5536,6 @@
       case 'go-admin': { requestAdminAccess(); break; }
       case 'admin-pw-submit': { submitAdminPassword(); break; }
       case 'admin-pw-close': { closeAdminModal(); break; }
-      case 'login-admin-link': { requestAdminAccess(); break; }
-      case 'login-submit': { doLogin(); break; }
-      case 'signup-submit': { doSignup(); break; }
-      case 'login-tab': { state.loginTab = btn.getAttribute('data-tab') === 'signup' ? 'signup' : 'login'; renderLogin(); break; }
-      case 'logout': { doLogout(); break; }
       case 'week-nav': { navWeek(Number(btn.getAttribute('data-dir')) || 1); break; }
       case 'week-jump-q': { jumpWeekQuarter(btn.getAttribute('data-qid')); break; }
       case 'admin-reset-state': {
@@ -5733,7 +5642,6 @@
       }
       case 'back': {
         if (state.view === 'weekly') { state.view = 'roadmap'; saveState(); rerender(false); window.scrollTo(0, 0); }
-        else if (state.view === 'admin' && !state.session) { state.view = 'login'; render(); window.scrollTo(0, 0); }
         else { state.view = 'input'; saveState(); rerender(false); window.scrollTo(0, 0); }
         break;
       }
@@ -5864,8 +5772,6 @@
     if (e.key === 'Enter') {
       const tid = e.target && e.target.id;
       if (tid === 'admin-pw-input') { e.preventDefault(); submitAdminPassword(); return; }
-      if (tid === 'login-id' || tid === 'login-pw') { e.preventDefault(); doLogin(); return; }
-      if (tid === 'signup-id' || tid === 'signup-pw' || tid === 'signup-pw2' || tid === 'signup-nick') { e.preventDefault(); doSignup(); return; }
     }
     if (state.view === 'steps' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Home' || e.key === 'End')) {
       const t = e.target;
@@ -5923,17 +5829,8 @@
     loadProgress();
     ensureValidDrill();
 
-    // v9 — 로그인 세션이 없으면 로그인/회원가입 화면을 먼저 띄운다
-    const sess = loadSession();
-    const users = loadUsers();
-    if (sess && sess.userId && users[sess.userId]) {
-      state.session = { userId: sess.userId, nickname: sess.nickname || users[sess.userId].nickname || '' };
-      if (state.view === 'login') state.view = 'input';
-    } else {
-      state.session = null;
-      state.view = 'login';
-      state.loginTab = 'login';
-    }
+    // v10 — 로그인/회원가입 게이트 제거: 접속 즉시 기존 커리 진단(입력) 화면
+    if (state.view === 'login' || !['input', 'analyzing', 'steps', 'roadmap', 'weekly'].includes(state.view)) state.view = 'input';
 
     document.addEventListener('click', onClick);
     document.addEventListener('change', onChange);
