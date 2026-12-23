@@ -44,6 +44,86 @@
   const HOURS_MAX = { weekday: 10, weekend: 12 };
   const MAX_PLATFORMS = 4;
   const Q_SHORT = { Q1: '12~2월', Q2: '3~5월', Q3: '6~8월', Q4: '9~11월' };
+  const Q_IDS = ['Q1', 'Q2', 'Q3', 'Q4'];
+  const Q_META = {
+    Q1: { short: '12~2월', theme: '겨울 기반', desc: '겨울방학 기반 · 개념완성·실전개념' },
+    Q2: { short: '3~5월', theme: '기출·내신 병행', desc: '3~5월 · 기출 분석·6평 준비' },
+    Q3: { short: '6~8월', theme: 'N제·실전 도약', desc: '6~8월 · 6평 분석·여름방학 N제' },
+    Q4: { short: '9~11월', theme: '파이널·실모', desc: '9~11월 · 8월 모평 분석·실모·파이널' }
+  };
+  /* 강사 프로필 사진 — 메가스터디·대성마이맥 공식 페이지에서 확보(2026-12-23, 59명 전원), 320×320 JPEG 로컬 저장 */
+  const TEACHER_PHOTOS = {
+    'megastudy|강민철': 'assets/teachers/kangmincheol.jpg',
+    'megastudy|김동욱': 'assets/teachers/kimdongwook.jpg',
+    'megastudy|박석준': 'assets/teachers/parkseokjun.jpg',
+    'megastudy|김상훈': 'assets/teachers/kimsanghoon.jpg',
+    'megastudy|윤지영': 'assets/teachers/yoongjiyoung.jpg',
+    'megastudy|현우진': 'assets/teachers/hyunwoojin.jpg',
+    'megastudy|김기현': 'assets/teachers/kimkihyun.jpg',
+    'megastudy|민동휘': 'assets/teachers/mindonghwi.jpg',
+    'megastudy|엄소연': 'assets/teachers/eomsoyeon.jpg',
+    'megastudy|김성은': 'assets/teachers/kimseongeun.jpg',
+    'megastudy|김지영': 'assets/teachers/kimjiyoung.jpg',
+    'megastudy|김기철': 'assets/teachers/kimkicheol.jpg',
+    'megastudy|또선생': 'assets/teachers/ttoseonsaeng.jpg',
+    'megastudy|오렌지': 'assets/teachers/orange.jpg',
+    'megastudy|김선덕': 'assets/teachers/kimseondeok.jpg',
+    'megastudy|최적': 'assets/teachers/choejeok.jpg',
+    'megastudy|이다지': 'assets/teachers/leedaji.jpg',
+    'megastudy|어준규&이기상': 'assets/teachers/eojungyu-leegisang.jpg',
+    'megastudy|윤성훈': 'assets/teachers/yoonseonghun.jpg',
+    'megastudy|김종익': 'assets/teachers/kimjongik.jpg',
+    'megastudy|NEXtUS': 'assets/teachers/nextus.jpg',
+    'megastudy|배기범': 'assets/teachers/baegibeom.jpg',
+    'megastudy|한종철': 'assets/teachers/hanjongcheol.jpg',
+    'megastudy|장풍': 'assets/teachers/jangpung.jpg',
+    'megastudy|고석용': 'assets/teachers/goseokyong.jpg',
+    'megastudy|정훈구&백호': 'assets/teachers/jeonghungu-baekho.jpg',
+    'megastudy|강민웅': 'assets/teachers/kangminwoong.jpg',
+    'megastudy|박지향': 'assets/teachers/parkjihyang.jpg',
+    'megastudy|정우정': 'assets/teachers/jeongwoojeong.jpg',
+    'megastudy|함석진': 'assets/teachers/hamseokjin.jpg',
+    'mimac|김승리': 'assets/teachers/kimseungri.jpg',
+    'mimac|홍지운': 'assets/teachers/hongjiwoon.jpg',
+    'mimac|이미지': 'assets/teachers/leeji.jpg',
+    'mimac|한석원': 'assets/teachers/hanseokwon.jpg',
+    'mimac|정병호': 'assets/teachers/jeongbyeongho.jpg',
+    'mimac|정상모': 'assets/teachers/jeongsangmo.jpg',
+    'mimac|차영진': 'assets/teachers/chayeongjin.jpg',
+    'mimac|주예지': 'assets/teachers/jooyejji.jpg',
+    'mimac|손승연': 'assets/teachers/sonseungyeon.jpg',
+    'mimac|김범준': 'assets/teachers/kimbeomjoon.jpg',
+    'mimac|이명학': 'assets/teachers/leemyunghak.jpg',
+    'mimac|션티': 'assets/teachers/ssyontee.jpg',
+    'mimac|이영수': 'assets/teachers/leeyoungsoo.jpg',
+    'mimac|하지웅': 'assets/teachers/hajiwoong.jpg',
+    'mimac|고연승': 'assets/teachers/goyeonseung.jpg',
+    'mimac|임정환': 'assets/teachers/limjeonghwan.jpg',
+    'mimac|최여름': 'assets/teachers/choeyeoreum.jpg',
+    'mimac|최성주': 'assets/teachers/choeseongjoo.jpg',
+    'mimac|안현준': 'assets/teachers/anhyunjoon.jpg',
+    'mimac|혁명': 'assets/teachers/hyeokmyeong.jpg',
+    'mimac|손고운': 'assets/teachers/songowoon.jpg',
+    'mimac|홍준용': 'assets/teachers/hongjunyong.jpg',
+    'mimac|이훈식': 'assets/teachers/leehoonsik.jpg',
+    'mimac|방인혁': 'assets/teachers/banginhyeok.jpg',
+    'mimac|엄기은': 'assets/teachers/eomkieun.jpg',
+    'mimac|김태영': 'assets/teachers/kimtaeyeong.jpg',
+    'mimac|신영철': 'assets/teachers/shinyeongcheol.jpg',
+    'mimac|정성태': 'assets/teachers/jeongseongtae.jpg',
+    'mimac|정석준': 'assets/teachers/jeongseokjoon.jpg'
+  };
+  function teacherPhotoOf(platform, instructor) { return TEACHER_PHOTOS[platform + '|' + instructor] || ''; }
+  function courseTotalLabel(c) { return (c && (c.planned || !(Number(c.lectures_total) > 0))) ? '강수 미공개' : `총 ${c.lectures_total}강`; }
+  function courseTotalShort(c) { return (c && (c.planned || !(Number(c.lectures_total) > 0))) ? '미공개' : `${c.lectures_total}강`; }
+  function courseAvgLabel(c) {
+    if (c && c.avg_min) return `평균 ${c.avg_min}분`;
+    if (c && (c.planned || !(Number(c.lectures_total) > 0))) return '개강 예정 · 공식 연간 커리 기준';
+    return `평균 시간 미표시(${KOR_STD_MIN}분 가정)`;
+  }
+  function isPlannedCourse(c) { return !!(c && (c.planned || !(Number(c.lectures_total) > 0))); }
+  function qIndex(q) { const i = Q_IDS.indexOf(q); return i < 0 ? 9 : i; }
+  function currentCalendarQuarter() { const m = new Date().getMonth() + 1; if (m >= 12 || m <= 2) return 'Q1'; if (m <= 5) return 'Q2'; if (m <= 8) return 'Q3'; return 'Q4'; }
   const PHASE_BY_SUB = { dec: 'Q1_12월', 'jan-feb': 'Q1_1-2월', 'mar-apr': 'Q2_3-4월', may: 'Q2_5월', jun: 'Q3_6월', 'jul-aug': 'Q3_7-8월', 'sep-oct': 'Q4_9-10월', nov: 'Q4_11월' };
   const PHASE_LABEL = [
     { phase: 'Q1_12월', label: 'Q1 · 12월' },
@@ -687,7 +767,7 @@
     if (state.platformTab && plats.indexOf(state.platformTab) >= 0) return state.platformTab;
     return plats[0];
   }
-  function courseRangeText(from, to) { return from === to ? `${from}강` : `${from}~${to}강`; }
+  function courseRangeText(from, to) { if (from === null || from === undefined || to === null || to === undefined) return '강수 미공개'; return from === to ? `${from}강` : `${from}~${to}강`; }
   function subperiodWeekCount(sp) {
     const base = (sp.weeks || []).length || 4;
     return (/×\s*2/.test(sp.span || '') || /반복/.test(sp.cycle_note || '')) ? base * 2 : base;
@@ -802,23 +882,35 @@
   function simulateCourseYear(subj, platformKey) {
     const platform = platformKey || planPlatformFor(subj);
     if (!platform || platform === 'live' || platform === 'self') return null;
-    const f = state.form;
     const qs = DB.csat_year_roadmap.quarters || [];
     const offsets = quarterOffsets();
     const map = subjCourseMap(subj, platform);
     const plans = subjCoursePlans(subj, platform);
     const chipId = subjChipId(subj);
-    // v5: 이 과목에서 직접 고른 선생님이 있으면 그 선생님의 실측 강좌만으로 짠 1년 플랜을 쓴다
+    // v9 — 고른 선생님(없으면 그 과목 1순위)의 공식 연간 커리큘럼 표 기준 quarters를 그대로 쓴다.
     const sel = selectedTeacherOf(subj);
-    const tPlan = (sel && sel.kind === 'teacher' && sel.platform === platform) ? teacherPlanFor(subj, platform, sel.instructor) : null;
+    let tPlan = null, teacherName = null;
+    if (sel && sel.kind === 'teacher' && sel.platform === platform) {
+      tPlan = teacherPlanFor(subj, platform, sel.instructor); teacherName = sel.instructor;
+    }
+    if (!tPlan) {
+      const chip = viewChip(subj, chipId);
+      const ranked = teacherRanking(subj, platform, chip);
+      if (ranked && ranked[0]) { tPlan = teacherPlanFor(subj, platform, ranked[0].instructor); teacherName = ranked[0].instructor; }
+    }
     const plan = tPlan || plans[chipId] || plans.low || plans.unknown || {};
-    const queue = [];
+    const plannedByQ = {};
     const slots = {};
-    let ci = 0, next = 1;
+    let queue = [], ci = 0, next = 1;
     qs.forEach((q) => {
-      // 분기 시작마다 그 분기 강좌를 큐에 붙인다. 이전 분기에 다 못 끝낸 강좌는 이어서 소화하고,
-      // 다음 분기 강좌가 현재 분기로 앞당겨 시작되지는 않는다.
-      (((plan.quarters || {})[q.id]) || []).forEach((id) => { if (map[id]) queue.push(map[id]); });
+      // v9 — 분기마다 그 분기의 공식 연간 커리 강좌로 새로 시작한다.
+      // (이전 분기 강좌가 다음 분기 공식 강좌를 밀어내 '새기분이 6월'처럼 보이던 문제 제거)
+      queue = []; ci = 0; next = 1;
+      plannedByQ[q.id] = [];
+      (((plan.quarters || {})[q.id]) || []).forEach((id) => {
+        const c = map[id]; if (!c) return;
+        if (isPlannedCourse(c)) plannedByQ[q.id].push(c); else queue.push(c);
+      });
       const days = courseDaysForQuarter(subj, q.id);
       offsets[q.id].infos.forEach((info) => {
         const gslot = offsets[q.id].offset + info.slot;
@@ -829,26 +921,84 @@
             let need = coursePerDay(h, queue[ci].avg_min);
             while (need > 0 && ci < queue.length) {
               const c = queue[ci];
-              const take = Math.min(need, c.lectures_total - next + 1);
+              const total = Number(c.lectures_total) || 0;
+              if (!total) { ci++; next = 1; continue; }
+              const take = Math.min(need, total - next + 1);
               if (take > 0) segs.push({ c, from: next, to: next + take - 1 });
               next += take; need -= take;
-              if (next > c.lectures_total) { ci++; next = 1; }
+              if (next > total) { ci++; next = 1; }
             }
           }
+          // 공식 연간 커리 표에만 있고 아직 미개강/강수 미공개인 강좌 — 강 번호를 지어내지 않고 병행 루틴으로 표시
+          (plannedByQ[q.id] || []).forEach((c) => segs.push({ c, from: null, to: null, planned: true }));
           return { day, segs };
         });
-        slots[gslot] = { gslot, qid: q.id, info, hours: h, byDay, days };
+        slots[gslot] = { gslot, qid: q.id, info, hours: h, byDay, days, planned: plannedByQ[q.id] || [] };
       });
     });
-    return { subj, platform, chipId, style: plan.style || 'course', label: plan.label || '', teacher: plan.teacher || null, queue, slots };
+    return { subj, platform, chipId, style: plan.style || 'course', label: plan.label || '', teacher: plan.teacher || teacherName, slots, plannedByQ };
   }
+
+  /* v9 — 1년 전체(48주) 강좌 시작·완강 주차 인덱스 */
+  function gslotMetaMap() {
+    if (gslotMetaMap._cache && gslotMetaMap._cacheKey === DB.meta.version) return gslotMetaMap._cache;
+    const out = {};
+    const offs = quarterOffsets();
+    (DB.csat_year_roadmap.quarters || []).forEach((q) => {
+      quarterSlotInfos(q).forEach((info) => {
+        const g = offs[q.id].offset + info.slot;
+        const w = (info.sp.weeks || [])[info.cycleWeek - 1];
+        out[g] = { gslot: g, qid: q.id, sp: info.sp, slot: info.slot, cycle: info.cycle, cycleWeek: info.cycleWeek, weekLabel: w ? w.week : info.cycleWeek };
+      });
+    });
+    gslotMetaMap._cache = out; gslotMetaMap._cacheKey = DB.meta.version;
+    return out;
+  }
+  function slotPlaceText(meta) {
+    if (!meta) return '';
+    const cyc = meta.cycle === 2 ? ' (2회전)' : '';
+    return `${meta.sp.label} ${meta.weekLabel}주차${cyc}`;
+  }
+  /* 과목별 1년 강좌 스케줄: 강좌 id → 시작/완강 주차, 주간 목표(강), 완강까지 걸리는 주 수 */
+  function annualScheduleFor(subj, platform, instructor) {
+    const p = platform || planPlatformFor(subj);
+    if (!p || p === 'live' || p === 'self') return {};
+    const plan = instructor ? teacherPlanFor(subj, p, instructor) : null;
+    const sim = simulateCourseYear(subj, p);
+    if (!sim) return {};
+    const metas = gslotMetaMap();
+    const out = {};
+    Object.keys(sim.slots).forEach((gs) => {
+      const slot = sim.slots[Number(gs)];
+      const meta = metas[Number(gs)];
+      if (!slot || !meta) return;
+      const daysN = slot.days.length || 5;
+      slot.byDay.forEach((d) => d.segs.forEach((sg) => {
+        const id = sg.c.id;
+        const perDay = coursePerDay(slot.hours, sg.c.avg_min);
+        if (!out[id]) out[id] = { course: sg.c, qid: meta.qid, first: meta, last: meta, firstG: meta.gslot, lastG: meta.gslot, perDay, days: daysN, weekly: perDay * daysN, planned: !!sg.planned };
+        if (meta.gslot < out[id].firstG) { out[id].first = meta; out[id].firstG = meta.gslot; }
+        if (meta.gslot > out[id].lastG) { out[id].last = meta; out[id].lastG = meta.gslot; }
+        if (subj === 'social' || subj === 'science') { out[id].days = slot.days.length; out[id].weekly = out[id].perDay * slot.days.length; }
+      }));
+    });
+    Object.keys(out).forEach((id) => {
+      const x = out[id];
+      x.weeks = x.lastG - x.firstG + 1;
+      x.startText = slotPlaceText(x.first);
+      x.endText = slotPlaceText(x.last);
+    });
+    return out;
+  }
+
   function courseSlotSegs(slot) {
     const uniq = [];
     if (!slot) return uniq;
     slot.byDay.forEach((d) => d.segs.forEach((sg) => {
+      const planned = !!(sg.planned || isPlannedCourse(sg.c));
       const f = uniq.find((u) => u.course.id === sg.c.id);
-      if (f) { f.from = Math.min(f.from, sg.from); f.to = Math.max(f.to, sg.to); }
-      else uniq.push({ course: sg.c, from: sg.from, to: sg.to });
+      if (f) { if (!f.planned) { f.from = Math.min(f.from, sg.from); f.to = Math.max(f.to, sg.to); } }
+      else uniq.push({ course: sg.c, from: sg.from, to: sg.to, planned });
     }));
     return uniq;
   }
@@ -878,11 +1028,12 @@
     const segs = courseSlotSegs(slot);
     if (segs.length) {
       const items = segs.map((u) => {
-        const perDay = coursePerDay(h, u.course.avg_min);
+        const planned = !!(u.planned || isPlannedCourse(u.course));
+        const perDay = planned ? 0 : coursePerDay(h, u.course.avg_min);
         const avgMin = Number(u.course.avg_min) || KOR_STD_MIN;
         return {
-          course: u.course, from: u.from, to: u.to, perDay, weekly: perDay * dayCount, days: dayCount,
-          reviewH: Math.max(0, round1(h - perDay * avgMin / 60))
+          course: u.course, from: u.from, to: u.to, planned, perDay, weekly: planned ? 0 : perDay * dayCount, days: dayCount,
+          reviewH: planned ? 0 : Math.max(0, round1(h - perDay * avgMin / 60))
         };
       });
       return { kind: 'course', subj, hours: h, days: dayCount, dayList: days, rotDays, items, sim, ctx, slot };
@@ -896,8 +1047,13 @@
     const compact = opts && opts.compact;
     const rotTag = now.rotDays && now.rotDays.length ? ` · 격일 ${now.rotDays.join('·')}` : '';
     if (now.kind === 'course') {
-      return now.items.map((it) => `<div class="kor-row" data-testid="kor-course-${esc(platform)}-${esc(it.course.id)}">
-        <span class="kor-badge">총 ${it.course.lectures_total}강</span>
+      return now.items.map((it) => it.planned ? `<div class="kor-row kor-row-planned" data-testid="kor-course-${esc(platform)}-${esc(it.course.id)}">
+        <span class="kor-badge units">${esc(it.course.quarter || '')} · 개강 예정</span>
+        <span class="kor-name">${esc(it.course.name)}</span>
+        <span class="kor-pace">강수 미공개 — 복습·기출 회독·실모 루틴</span>
+        <span class="kor-basis">공식 연간 커리 기준${esc(rotTag)}</span>
+      </div>` : `<div class="kor-row" data-testid="kor-course-${esc(platform)}-${esc(it.course.id)}">
+        <span class="kor-badge">${esc(courseTotalLabel(it.course))}</span>
         <span class="kor-name">${esc(it.course.name)}</span>
         <span class="kor-pace">${esc(korPaceText(it))}</span>
         <span class="kor-basis">${esc(it.course.basis)}${it.course.avg_min ? ` · 평균 ${it.course.avg_min}분` : ` · 평균 미표시(${KOR_STD_MIN}분 가정)`}${esc(rotTag)}</span>
@@ -937,17 +1093,19 @@
     </div>`;
   }
 
-  function courseDayText(subj, day) {
+  function courseDayTextAt(subj, qid, sp, weekIdx, day) {
     const platform = planPlatformFor(subj);
-    if (!platform) return null;
-    const ctx = courseWeekContext();
-    const qid = ctx.q.id;
-    const h = subjHoursAtPhase(subj, PHASE_BY_SUB[ctx.sp.id]);
+    if (!platform || !qid || !sp) return null;
+    const q = $quarterById(qid);
+    if (!q) return null;
+    const localSlot1 = subperiodLocalStart(q, sp) + (weekIdx | 0) + 1;
+    const globalSlot1 = quarterOffsets()[qid].offset + localSlot1;
+    const phaseKey = PHASE_BY_SUB[sp.id];
+    const h = subjHoursAtPhase(subj, phaseKey);
     const days = courseDaysForQuarter(subj, qid);
     const dayIdx = days.indexOf(day);
     if (dayIdx < 0) return null;
-    const rotDays = (subj === 'social' || subj === 'science') ? inquiryRotationDays(subj, PHASE_BY_SUB[ctx.sp.id]) : null;
-    const rotTag = rotDays ? ' [격일]' : '';
+    const rotDays = (subj === 'social' || subj === 'science') ? inquiryRotationDays(subj, phaseKey) : null;
     if (platform === 'self') {
       const per = Math.max(1, Math.round(h / 0.75));
       const pb = selfCourseBand(subj);
@@ -983,35 +1141,49 @@
         '자료 해석 훈련 1세트 + 오답',
         '주간 오답 정리 + 단원 복습'
       ];
-      return `[독학] ${cyc[(dayIdx + ctx.localSlot1) % cyc.length]} · 1${unit} 45분 가정`;
+      return `[독학] ${cyc[(dayIdx + localSlot1) % cyc.length]} · 1${unit} 45분 가정`;
     }
     if (platform === 'live') {
       const cyc = [
-        `현강 라이브 ${ctx.localSlot1}회차 수업 복습 + 과제`,
-        `현강 ${ctx.localSlot1}회차 과제 2세트 + 오답`,
+        `현강 라이브 ${localSlot1}회차 수업 복습 + 과제`,
+        `현강 ${localSlot1}회차 과제 2세트 + 오답`,
         '기출 1세트 + 오답 정리',
-        `현강 ${ctx.localSlot1}회차 약점 파트 복습`,
+        `현강 ${localSlot1}회차 약점 파트 복습`,
         '기출 오답 + 주간 정리',
         '실모 1회차 (수능 시간표) + 오답'
       ];
       return `[현강 라이브] ${cyc[dayIdx % cyc.length]}`;
     }
     const sim = simulateCourseYear(subj, platform);
-    const slot = sim && sim.slots[ctx.globalSlot1];
+    const slot = sim && sim.slots[globalSlot1];
     if (slot && slot.byDay) {
       const d = slot.byDay.find((x) => x.day === day);
       if (d && d.segs.length) {
-        const avgMin = Number(d.segs[0].c.avg_min) || KOR_STD_MIN;
-        const per = coursePerDay(h, d.segs[0].c.avg_min);
-        const reviewH = Math.max(0, round1(h - per * avgMin / 60));
-        const parts = d.segs.map((sg) => `${sg.c.short || sg.c.name} ${courseRangeText(sg.from, sg.to)}`);
-        return `[${KOR_TAG[platform]}] ${parts.join(' → ')} · ${REVIEW_LABEL[subj]} ${fmt1(reviewH)}h`;
+        const real = d.segs.filter((sg) => !(sg.planned || isPlannedCourse(sg.c)));
+        const pl = d.segs.filter((sg) => sg.planned || isPlannedCourse(sg.c));
+        const parts = [];
+        if (real.length) {
+          const avgMin = Number(real[0].c.avg_min) || KOR_STD_MIN;
+          const per = coursePerDay(h, real[0].c.avg_min);
+          const reviewH = Math.max(0, round1(h - per * avgMin / 60));
+          const rtext = real.map((sg) => `${sg.c.short || sg.c.name} ${courseRangeText(sg.from, sg.to)}`).join(' → ');
+          parts.push(`${rtext} · ${REVIEW_LABEL[subj]} ${fmt1(reviewH)}h`);
+        }
+        if (pl.length) {
+          const ptext = pl.map((sg) => `${sg.c.short || sg.c.name}(개강 예정·강수 미공개)`).join(' · ');
+          parts.push(real.length ? `병행: ${ptext}` : `${ptext} — 복습·기출 회독·실모 루틴`);
+        }
+        return parts.join(' / ');
       }
     }
     const cyc = (SUBJ_UNIT_CYCLE[subj] && SUBJ_UNIT_CYCLE[subj][qid]) || (SUBJ_UNIT_CYCLE[subj] && SUBJ_UNIT_CYCLE[subj].Q1) || ['기출 1세트 + 오답'];
-    const pick = cyc[(dayIdx + ctx.localSlot1) % cyc.length];
+    const pick = cyc[(dayIdx + localSlot1) % cyc.length];
     const prefix = sim && sim.chipId === 'weak1' ? '약점 보강 — ' : '';
     return `${prefix}${pick}`;
+  }
+  function courseDayText(subj, day) {
+    const ctx = courseWeekContext();
+    return courseDayTextAt(subj, ctx.q.id, ctx.sp, ctx.wIdx, day);
   }
   function courseSlotSummaryLines(subj, qid, localSlot, tag) {
     const platform = planPlatformFor(subj);
@@ -1037,11 +1209,18 @@
     const s = sim && sim.slots[off + localSlot];
     const segs = courseSlotSegs(s);
     if (segs.length) {
-      const t = segs.map((u) => `<b>${esc(u.course.name)} ${courseRangeText(u.from, u.to)}</b>`).join(' → ');
-      const per = coursePerDay(h, segs[0].course.avg_min);
-      const avgMin = Number(segs[0].course.avg_min) || KOR_STD_MIN;
-      const reviewH = Math.max(0, round1(h - per * avgMin / 60));
-      return `<span class="hb-kor" data-testid="hb-${subj}-${qid}">${tagHTML}${t} <span class="hb-kor-sub">하루 ${per}강 · ${REVIEW_LABEL[subj]} ${fmt1(reviewH)}h · ${esc(segs[0].course.basis)}${esc(rotText)}</span></span>`;
+      const real = segs.filter((u) => !u.planned);
+      const pl = segs.filter((u) => u.planned);
+      const tReal = real.map((u) => `<b>${esc(u.course.short || u.course.name)} ${courseRangeText(u.from, u.to)}</b>`).join(' → ');
+      const tPl = pl.map((u) => `<b>${esc(u.course.short || u.course.name)}</b> <span class="hb-planned">개강 예정·강수 미공개</span>`).join(' → ');
+      const main = [tReal, tPl].filter(Boolean).join(' + ');
+      if (real.length) {
+        const per = coursePerDay(h, real[0].course.avg_min);
+        const avgMin = Number(real[0].course.avg_min) || KOR_STD_MIN;
+        const reviewH = Math.max(0, round1(h - per * avgMin / 60));
+        return `<span class="hb-kor" data-testid="hb-${subj}-${qid}">${tagHTML}${main} <span class="hb-kor-sub">하루 ${per}강 · ${REVIEW_LABEL[subj]} ${fmt1(reviewH)}h${esc(rotText)}</span></span>`;
+      }
+      return `<span class="hb-kor" data-testid="hb-${subj}-${qid}">${tagHTML}${main} <span class="hb-kor-sub">복습·기출 회독·실모 루틴 · 하루 ${fmt1(h)}h${esc(rotText)}</span></span>`;
     }
     const isWeak = sim && sim.chipId === 'weak1';
     const label = isWeak ? '약점 보강 + 기출·실모 회차' : (sim && (sim.style === 'units' || sim.style === 'units_plus') ? (sim.label || '인강 스킵 — 기출·실모 회차') : '기출·복습 병행 (강좌 완주 후)');
@@ -1054,40 +1233,47 @@
     if (!now) return null;
     const ctx = courseWeekContext();
     const rotTag = now.rotDays && now.rotDays.length ? ` · 격일 주 3일(${now.rotDays.join('·')})` : '';
-    let text = '';
+    let text = '', main = '', chips = [];
+    const selT = selectedTeacherOf(subj);
+    const pickName = selT ? (selT.kind === 'teacher' ? selT.instructor : (selT.kind === 'self' ? '독학 교재 트랙' : selT.instructor)) : '';
     if (now.kind === 'course') {
-      const parts = now.items.map((it) => `${it.course.name} ${courseRangeText(it.from, it.to)} (총 ${it.course.lectures_total}강 · ${it.course.basis})`);
-      const p0 = now.items[0];
-      text = `${parts.join(' → ')} · 하루 ${p0.perDay}강 + ${REVIEW_LABEL[subj]} ${fmt1(p0.reviewH)}h${rotTag}`;
+      const real = now.items.filter((it) => !it.planned);
+      const pl = now.items.filter((it) => it.planned);
+      const parts = now.items.map((it) => it.planned ? `${it.course.name} (개강 예정 · 강수 미공개)` : `${it.course.short || it.course.name} ${courseRangeText(it.from, it.to)} (총 ${it.course.lectures_total}강 · ${it.course.basis})`);
+      const p0 = real[0] || now.items[0];
+      const pace = real.length ? `하루 ${p0.perDay}강 + ${REVIEW_LABEL[subj]} ${fmt1(p0.reviewH)}h` : '복습·기출 회독·실모 루틴';
+      text = `${parts.join(' → ')} · ${pace}${rotTag}`;
+      main = now.items.map((it) => it.planned ? `${it.course.short || it.course.name}` : `${it.course.short || it.course.name} ${courseRangeText(it.from, it.to)}`).join(' · ');
+      if (real.length) { chips.push(`하루 ${p0.perDay}강`); chips.push(`${REVIEW_LABEL[subj]} ${fmt1(p0.reviewH)}h`); }
+      if (pl.length) chips.push('개강 예정 · 강수 미공개');
     } else if (now.kind === 'units') {
       const label = (now.style === 'units' || now.style === 'units_plus')
         ? (now.style === 'units_plus' ? '기출·실모 회차 + 약점 보강 특강' : '인강 스킵 — 기출·EBS·실모 회차 단위')
         : '기출·복습 병행 (강좌 완주 후)';
       text = `${label} · 하루 ${fmt1(now.hours)}h${rotTag}`;
+      main = label; chips = [`하루 ${fmt1(now.hours)}h`];
     } else if (now.kind === 'live') {
       text = `현강 라이브 ${ctx.localSlot1}회차 · 주 1회 수업 + 복습·과제 · 하루 ${fmt1(now.hours)}h`;
+      main = `현강 라이브 ${ctx.localSlot1}회차`; chips = ['주 1회 수업', `하루 ${fmt1(now.hours)}h`];
     } else {
       const unit = SELF_UNIT[subj].unit;
       text = `교재·기출 ${unit} ${now.perDay}개/일 · 1주 ${now.weekly}${unit} (1${unit} 45분 가정) · 하루 ${fmt1(now.hours)}h${rotTag}`;
-    }
-    if ((platformsOf(state.form) || []).length > 1) text = `[${KOR_TAG[platform]} 기준] ${text}`;
-    {
-      const selT = selectedTeacherOf(subj);
-      if (selT && selT.kind === 'teacher') text = `[선택 ${selT.instructor}] ${text}`;
-      else if (selT && selT.kind === 'live') text = `[선택 ${selT.instructor}] ${text}`;
-      else if (selT && selT.kind === 'self') text = `[선택 독학 교재 트랙] ${text}`;
+      main = `교재·기출 ${unit} 1주 ${now.weekly}${unit}`; chips = [`하루 ${now.perDay}개`, `하루 ${fmt1(now.hours)}h`];
     }
     if (ctx.dbl) {
-      if (platform === 'live') text += ` · 2회전: 현강 ${ctx.localSlot2}회차`;
-      else if (platform === 'self') text += ` · 2회전: 같은 ${SELF_UNIT[subj].unit} 수로 1회독 더`;
+      if (platform === 'live') { text += ` · 2회전: 현강 ${ctx.localSlot2}회차`; chips.push('2회전'); }
+      else if (platform === 'self') { text += ` · 2회전: 같은 ${SELF_UNIT[subj].unit} 수로 1회독 더`; chips.push('2회전'); }
       else {
         const sim = simulateCourseYear(subj, platform);
         const segs2 = courseSlotSegs(sim && sim.slots[ctx.globalSlot2]);
-        if (segs2.length) text += ` · 2회전(같은 주차 반복): ${segs2.map((u) => `${u.course.name} ${courseRangeText(u.from, u.to)}`).join(' → ')}`;
+        if (segs2.length) text += ` · 2회전(같은 주차 반복): ${segs2.map((u) => `${u.course.short || u.course.name} ${courseRangeText(u.from, u.to)}`).join(' → ')}`;
         else text += ` · 2회전(같은 주차 반복): 기출·오답 회독`;
+        chips.push('2회전');
       }
     }
-    return { subj, platform, now, text };
+    if (now.rotDays && now.rotDays.length) chips.push(`격일 ${now.rotDays.join('·')}`);
+    const label = pickName ? `선택 ${pickName}` : ((platformsOf(state.form) || []).length > 1 ? KOR_TAG[platform] : '');
+    return { subj, platform, now, text, main, chips, label, pickName };
   }
   function courseRoadmapSnippet(subj) {
     const p = planPlatformFor(subj);
@@ -1100,7 +1286,8 @@
     if (now.kind === 'course') {
       const it = now.items[0];
       const extra = now.items.length > 1 ? ` 외 ${now.items.length - 1}강좌` : '';
-      return `${pick}[${KOR_TAG[p]}] ${it.course.name}${extra} · 총 ${it.course.lectures_total}강 · 하루 ${it.perDay}강 · ${it.course.basis}${rotTag}`;
+      if (it.planned) return `${pick}[${KOR_TAG[p]}] ${it.course.short || it.course.name}${extra} · 개강 예정 · 강수 미공개 — 복습·기출 회독·실모 루틴${rotTag}`;
+      return `${pick}[${KOR_TAG[p]}] ${it.course.short || it.course.name}${extra} · ${courseTotalLabel(it.course)} · 하루 ${it.perDay}강 · ${it.course.basis}${rotTag}`;
     }
     if (now.kind === 'units') {
       const isWeak = now.style === 'units_plus';
@@ -1146,7 +1333,7 @@
       ${notes.length ? `<div class="kor-top-note">${notes.map((n) => `왜? ${esc(n)}`).join(' · ')}</div>` : ''}
       ${rows.map((r) => `<div class="kor-row">
         <span class="kor-q">${esc(r.qid)}</span>
-        <span class="kor-badge">총 ${r.c.lectures_total}강</span>
+        <span class="kor-badge">${esc(courseTotalLabel(r.c))}</span>
         <span class="kor-name">${esc(r.c.instructor)} ${esc(r.c.name)}</span>
         <span class="kor-pace">1주 ${r.weekly}강 (하루 ${r.perDay}강 × ${r.days}일)</span>
         <span class="kor-basis">${esc(r.c.basis)}${r.c.avg_min ? ` · 평균 ${r.c.avg_min}분` : ` · 평균 미표시(${KOR_STD_MIN}분 가정)`}</span>
@@ -1175,12 +1362,12 @@
   function courseStepBadgeRow(subj, platform) {
     const now = courseNow(subj, platform);
     if (!now) return '';
-    if (now.kind === 'course') {
+    if (now.kind === 'course' && !now.items[0].planned) {
       const it = now.items[0];
       const extra = now.items.length > 1 ? ` 외 ${now.items.length - 1}강좌` : '';
       const rotTag = now.rotDays && now.rotDays.length ? ` · 격일 ${now.rotDays.join('·')}` : '';
       return `<div class="kor-row" data-testid="kor-step-${esc(platform)}" title="${esc(it.course.why || '')}">
-        <span class="kor-badge">총 ${it.course.lectures_total}강</span>
+        <span class="kor-badge">${esc(courseTotalLabel(it.course))}</span>
         <span class="kor-name">${esc(it.course.name)}${extra}</span>
         <span class="kor-pace">1주 ${it.weekly}강 (하루 ${it.perDay}강)</span>
         <span class="kor-basis">${esc(it.course.basis)}${it.course.avg_min ? ` · 평균 ${it.course.avg_min}분` : ''}${esc(rotTag)}</span>
@@ -1483,24 +1670,30 @@
     state.form.selectedPlatformTrack = {};
   }
 
-  /* 고른 선생님 한 명의 실측 강좌만으로 1년 분기 배분(DB 등록/공식 순서 그대로 4분기 균등 분배) */
+  /* v9 — 고른 선생님의 공식 연간 커리큘럼 표 기준 분기 배치.
+     v8의 균등 분할(i/total)을 제거하고, DB의 course.quarter(공식 표/이미지 실측 교정값)를 그대로 따른다.
+     quarter가 없는 옛 데이터는 강좌명·단계 키워드로 정석 시기를 추정한다. */
+  function courseQuarterOf(c) {
+    if (c && /^Q[1-4]$/.test(c.quarter || '')) return c.quarter;
+    const s = String((c && (c.short || c.name)) || '');
+    if (/파이널|FINAL|모의고사|모의|킬링|실모|시즌\s*[4-9]|아수라|다상다독|무제/.test(s)) return 'Q4';
+    if (/N제|드릴|심화|Hurdling|기출\s*마그마|수읽기|기출력|기출100|기출생각집/.test(s)) return 'Q3';
+    if (/기출\s*분석|기출분석|실력완성|수분감|새기분|프레임|Frame|기출시작|기출시작|기출완성|기출스탯/.test(s)) return 'Q2';
+    return 'Q1';
+  }
+  function orderedTeacherCourses(t) {
+    if (!t || !t.courses) return [];
+    return t.courses.map((c, i) => ({ c, i, q: courseQuarterOf(c) }))
+      .sort((a, b) => qIndex(a.q) - qIndex(b.q) || a.i - b.i)
+      .map((x) => x.c);
+  }
   function teacherPlanFor(subj, platform, instructor) {
     const t = teacherListFor(subj, platform).find((x) => x.instructor === instructor);
     if (!t || !t.courses.length) return null;
-    const courses = t.courses;
-    const qids = ['Q1', 'Q2', 'Q3', 'Q4'];
-    const n = courses.length;
-    const base = Math.floor(n / 4);
-    let rem = n % 4;
-    const quarters = {};
-    let k = 0;
-    qids.forEach((q) => {
-      const size = base + (rem > 0 ? 1 : 0);
-      if (rem > 0) rem--;
-      quarters[q] = courses.slice(k, k + size).map((c) => c.id);
-      k += size;
-    });
-    return { style: 'course', label: courses.map((c) => c.short || c.name).join(' → '), teacher: instructor, quarters };
+    const courses = orderedTeacherCourses(t);
+    const quarters = { Q1: [], Q2: [], Q3: [], Q4: [] };
+    courses.forEach((c) => { const q = courseQuarterOf(c); if (quarters[q]) quarters[q].push(c.id); });
+    return { style: 'course', label: courses.map((c) => c.short || c.name).join(' → '), teacher: instructor, quarters, source: 'official_annual_curriculum' };
   }
 
   /* 과목별 기준 플랫폼: 그 과목에서 직접 고른 선생님이 있으면 그 플랫폼, 없으면 전 과목 일괄 플랫폼 */
@@ -1758,6 +1951,7 @@
   };
   function courseBlurb(c, subj) {
     if (COURSE_BLURBS[c.id]) return COURSE_BLURBS[c.id];
+    if (isPlannedCourse(c)) return `${SUBJ_NAME[subj] || ''} 공식 연간 커리큘럼 표에 올라 있는 ${c.quarter || ''} ${c.stage || ''} 단계 — 아직 개강 전(강수 미공개), 복습·기출 회독·실모 루틴으로 빈칸을 채웁니다.`;
     // 기본 문구: DB에 있는 공식 강좌명·강수·기준만 사실대로 (없는 내용은 지어내지 않음)
     const avg = c.avg_min ? `평균 ${c.avg_min}분` : `평균 시간 미표시(${KOR_STD_MIN}분 가정)`;
     return `${SUBJ_NAME[subj] || ''} 공식 강좌 · 총 ${c.lectures_total}강 · ${avg}.`;
@@ -1766,13 +1960,14 @@
   function dedupeBookCourses(courses) {
     const out = [];
     const pos = {};
-    (courses || []).forEach((c) => {
+    (courses || []).map((c, i) => ({ c, i, q: courseQuarterOf(c) })).sort((a, b) => qIndex(a.q) - qIndex(b.q) || a.i - b.i).forEach((x) => {
+      const c = x.c;
       const key = String(c.short || c.name).replace(/\s*\(2027\)\s*$/, '').replace(/\s+/g, ' ').trim();
       if (pos[key] === undefined) { pos[key] = out.length; out.push(c); }
       else {
         const prev = out[pos[key]];
-        const prevIs2028 = /2028/.test(prev.basis || '');
-        const curIs2028 = /2028/.test(c.basis || '');
+        const prevIs2028 = /2028/.test(prev.basis || '') || prev.planned;
+        const curIs2028 = /2028/.test(c.basis || '') || c.planned;
         if (!prevIs2028 && curIs2028) out[pos[key]] = c;
       }
     });
@@ -1812,34 +2007,44 @@
   function bookCoverTextHTML(c, i, total) {
     const short = c.short || c.name;
     return `<div class="v7-cover-fallback">
-      <span class="v7-cover-kicker">${esc(c.basis || '공식 강좌')}</span>
+      <span class="v7-cover-kicker">${esc(isPlannedCourse(c) ? '공식 연간 커리' : (c.basis || '공식 강좌'))}</span>
       <span class="v7-cover-title">${esc(short)}</span>
       <span class="v7-cover-sub">${esc(c.instructor || '')} · ${i + 1}/${total}</span>
     </div>`;
+  }
+  function courseCoverHTML(c, i, total) {
+    const cover = COURSE_COVERS[c.id] || '';
+    if (!cover) return bookCoverTextHTML(c, i, total);
+    return `<img class="v7-cover-img" src="${esc(cover)}" alt="${esc(c.short || c.name)} 표지" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><div class="v7-cover-fallback" style="display:none"><span class="v7-cover-kicker">${esc(c.basis || '공식 강좌')}</span><span class="v7-cover-title">${esc(c.short || c.name)}</span><span class="v7-cover-sub">${esc(c.instructor || '')} · ${i + 1}/${total}</span></div>`;
+  }
+  function scheduleTextFor(sched, c) {
+    const info = sched && sched[c.id];
+    if (!info) return isPlannedCourse(c) ? '개강 예정 · 공식 연간 커리 기준(강수 미공개)' : '';
+    if (info.planned) return `${info.qid} ${Q_SHORT[info.qid] || ''} · 개강 예정 · 강수 미공개 — 복습·기출 회독·실모 루틴`;
+    const wk = info.weekly ? `주 ${info.weekly}강` : '주간 페이스 계산 전';
+    return `${info.startText} → ${info.endText} 완강 · ${wk} · ${info.weeks}주`;
   }
   function bookDeckHTML(subj, platform, instructor, opts) {
     const t = teacherListFor(subj, platform).find((x) => x.instructor === instructor);
     if (!t || !t.courses.length) return '';
     const o = opts || {};
     const qMap = courseQuarterMap(subj, platform, instructor);
+    const sched = annualScheduleFor(subj, platform, instructor);
     const courses = dedupeBookCourses(t.courses);
     const total = courses.length;
     const wrapId = `${o.idPrefix || 'books'}-${subj}-${platform}-${instructor}`;
     const slides = courses.map((c, i) => {
-      const q = qMap[c.id] || '';
-      const qLabel = q ? `${Q_SHORT[q] || ''} · ${q}` : '기간 미배정';
+      const q = qMap[c.id] || courseQuarterOf(c);
+      const qLabel = q ? `${q} · ${Q_SHORT[q] || ''}` : '기간 미배정';
       const stage = `${i + 1}단계 / ${total}`;
-      const cover = COURSE_COVERS[c.id] || '';
-      const fallback = bookCoverTextHTML(c, i, total);
-      const coverHTML = cover
-        ? `<img class="v7-cover-img" src="${esc(cover)}" alt="${esc(c.short || c.name)} 표지" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><div class="v7-cover-fallback" style="display:none"><span class="v7-cover-kicker">${esc(c.basis || '공식 강좌')}</span><span class="v7-cover-title">${esc(c.short || c.name)}</span><span class="v7-cover-sub">${esc(c.instructor || '')} · ${i + 1}/${total}</span></div>`
-        : fallback;
+      const coverHTML = courseCoverHTML(c, i, total);
       return `<div class="v7-bookslide" data-book-id="${esc(c.id)}" data-testid="${esc((o.testSuffix ? o.testSuffix + '-' : '') + 'book-' + subj + '-' + i)}">
         <div class="v7-cover" data-theme="${(i % 5) + 1}">${coverHTML}</div>
         <div class="v7-bookinfo">
           <div class="v7-bookperiod"><span class="v7-bookq">${esc(qLabel)}</span><span class="v7-bookstage">${esc(stage)}</span></div>
           <div class="v7-bookname" data-testid="book-name-${subj}-${i}">${esc(c.name)}</div>
-          <div class="v7-bookstats"><span class="tcourse-badge">총 ${esc(c.lectures_total)}강</span><span>${c.avg_min ? `평균 ${esc(c.avg_min)}분` : `평균 시간 미표시(${KOR_STD_MIN}분 가정)`}</span><span class="tcourse-basis">${esc(c.basis || '')}</span></div>
+          <div class="v7-bookstats"><span class="tcourse-badge">${esc(isPlannedCourse(c) ? '강수 미공개' : `총 ${esc(c.lectures_total)}강`)}</span><span>${esc(courseAvgLabel(c))}</span><span class="tcourse-basis">${esc(c.basis || '')}</span></div>
+          <div class="v7-booksched">${esc(scheduleTextFor(sched, c))}</div>
           <p class="v7-bookblurb">${esc(courseBlurb(c, subj))}</p>
         </div>
       </div>`;
@@ -1852,13 +2057,46 @@
     });
   }
 
-  /* ---------- 선생님 · 트랙 카드(전체 클릭 선택 · v8: 1~2줄 핵심 설명만) ---------- */
+  /* ---------- 선생님 · 트랙 카드(전체 클릭 선택 · v9: 사진 + 공식 강좌 미니 리스트) ---------- */
+  function teacherProfileHTML(platform, instructor, subj, tid) {
+    const url = teacherPhotoOf(platform, instructor);
+    const color = SUBJ_COLOR[subj] || '#2563EB';
+    const initials = String(instructor || 'T').replace(/[^가-힣A-Za-z0-9]/g, '').slice(0, 2) || 'T';
+    const monoHidden = url ? ' style="display:none"' : '';
+    return `<div class="tprofile" data-testid="teacher-photo-${esc(tid)}" style="--tc:${color}">
+      ${url ? `<img src="${esc(url)}" alt="${esc(instructor)} 프로필 사진" loading="eager" data-testid="teacher-img-${esc(tid)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">` : ''}
+      <span class="tprofile-mono"${monoHidden}><b>${esc(initials)}</b></span>
+    </div>`;
+  }
+  function courseMiniListHTML(subj, platform, instructor, t, i) {
+    const ordered = orderedTeacherCourses(t);
+    const sched = annualScheduleFor(subj, platform, instructor);
+    const realCount = ordered.filter((c) => !isPlannedCourse(c)).length;
+    const plannedCount = ordered.length - realCount;
+    const byQ = { Q1: [], Q2: [], Q3: [], Q4: [] };
+    ordered.forEach((c) => { const q = courseQuarterOf(c); if (byQ[q]) byQ[q].push(c); });
+    const shown = []; const used = {};
+    Q_IDS.forEach((q) => { if (byQ[q].length) { const c = byQ[q][0]; shown.push(c); used[c.id] = 1; } });
+    let fi = 0;
+    while (shown.length < 5 && fi < ordered.length) { const c = ordered[fi++]; if (!used[c.id]) { shown.push(c); used[c.id] = 1; } }
+    shown.sort((a, b) => qIndex(courseQuarterOf(a)) - qIndex(courseQuarterOf(b)) || ordered.indexOf(a) - ordered.indexOf(b));
+    const rows = shown.map((c, k) => {
+      const q = courseQuarterOf(c);
+      const info = sched[c.id];
+      const meta = isPlannedCourse(c) ? '강수 미공개' : `${c.lectures_total}강${info && info.weeks ? ` · ${info.weeks}주` : ''}`;
+      return `<li class="tcl-row" data-q="${q}" data-testid="tcl-${subj}-${platform}-${i}-${k}"><span class="qbadge q-${q.toLowerCase()}">${q}</span><span class="tcl-name">${esc(c.short || c.name)}</span><span class="tcl-meta">${esc(meta)}</span></li>`;
+    }).join('');
+    const more = ordered.length > shown.length ? `<div class="tcl-more" data-testid="tcl-more-${subj}-${platform}-${i}">+${ordered.length - shown.length}개 총정리에서 보기</div>` : '';
+    return `<div class="tcard-courselist" data-testid="teacher-courses-${subj}-${platform}-${i}">
+      <div class="tcl-head"><span>공식 강좌 ${realCount}개${plannedCount ? ` · 연간 예정 ${plannedCount}개` : ''}</span><span class="tcl-flow">Q1 → Q2 → Q3 → Q4</span></div>
+      <ul class="tcl-list">${rows}</ul>${more}
+    </div>`;
+  }
   function v5TeacherCardHTML(subj, platform, t, i, isRec, isSel) {
     const key = teacherKeyOf(platform, t.instructor);
     const brief = teacherBriefOf(t.instructor);
-    const first = t.courses[0] ? (t.courses[0].short || t.courses[0].name) : '';
-    const repr = first ? `${first}${t.courses.length > 1 ? ` 외 ${t.courses.length - 1}개` : ''}` : '';
-    return `<article class="tcard tcard-brief pickable ${isSel ? 'is-selected' : ''}" role="button" tabindex="0" aria-pressed="${isSel}" data-action="pick-teacher" data-subj="${subj}" data-key="${esc(key)}" data-idx="${i}" data-instructor="${esc(t.instructor)}" data-testid="teacher-card-${subj}-${platform}-${i}">
+    const tid = `${subj}-${platform}-${i}`;
+    return `<article class="tcard tcard-brief tcard-photo pickable ${isSel ? 'is-selected' : ''}" role="button" tabindex="0" aria-pressed="${isSel}" data-action="pick-teacher" data-subj="${subj}" data-key="${esc(key)}" data-idx="${i}" data-instructor="${esc(t.instructor)}" data-testid="teacher-card-${subj}-${platform}-${i}">
       <div class="tcard-head">
         <div class="tcard-who">
           <h3 class="tcard-name">${esc(t.instructor)}</h3>
@@ -1868,14 +2106,14 @@
         ${isSel ? `<span class="tcard-mark" data-testid="selected-mark-${subj}-${platform}-${i}">${I.check}<span>선택됨</span></span>` : ''}
       </div>
       <div class="tcard-main">
-      <div class="tcard-briefbox">
-        <p class="tcard-brief-s" data-testid="teacher-brief-${subj}-${platform}-${i}">${esc(brief.s)}</p>
-        ${brief.f ? `<p class="tcard-brief-f"><span class="tcard-fit-tag">추천</span><span>${esc(brief.f)}</span></p>` : ''}
-      </div>
-      <div class="tcard-meta">
-        <span class="tcard-meta-chip">공식 강좌 ${t.courses.length}개</span>
-        ${repr ? `<span class="tcard-meta-repr">대표 ${esc(repr)}</span>` : ''}
-      </div>
+        <div class="tcard-hero">
+          ${teacherProfileHTML(platform, t.instructor, subj, tid)}
+          <div class="tcard-herotext">
+            <p class="tcard-brief-s" data-testid="teacher-brief-${subj}-${platform}-${i}">${esc(brief.s)}</p>
+            ${brief.f ? `<p class="tcard-brief-f"><span class="tcard-fit-tag">추천</span><span>${esc(brief.f)}</span></p>` : ''}
+          </div>
+        </div>
+        ${courseMiniListHTML(subj, platform, t.instructor, t, i)}
       </div>
       <div class="tcard-pick ${isSel ? 'on' : ''}" data-testid="pick-teacher-${subj}-${platform}-${i}" aria-hidden="true">
         ${isSel ? `${I.check}<span>선택됨 — 다시 누르면 해제</span>` : '<span>카드 아무 곳이나 누르면 선택</span>'}
@@ -1916,7 +2154,9 @@
       const key = teacherKeyOf('live', l.name);
       const on = !!(sel && sel.key === key);
       const isRec = provKey && recText.indexOf(keyWord[provKey] || '\u0000') >= 0;
-      out.cards.push(`<article class="tcard tcard-brief pickable ${on ? 'is-selected' : ''}" role="button" tabindex="0" aria-pressed="${on}" data-action="pick-teacher" data-subj="${subj}" data-key="${esc(key)}" data-idx="${i}" data-testid="teacher-card-${subj}-live-${i}">
+      const names = l.names || [];
+      const rows = names.slice(0, 4).map((n, k) => `<li class="tcl-row"><span class="qbadge q-all">1년</span><span class="tcl-name">${esc(n)}</span><span class="tcl-meta">현강</span></li>`).join('');
+      out.cards.push(`<article class="tcard tcard-brief tcard-photo pickable ${on ? 'is-selected' : ''}" role="button" tabindex="0" aria-pressed="${on}" data-action="pick-teacher" data-subj="${subj}" data-key="${esc(key)}" data-idx="${i}" data-testid="teacher-card-${subj}-live-${i}">
         <div class="tcard-head">
           <div class="tcard-who">
             <h3 class="tcard-name tcard-name-sm">${esc(l.name)}</h3>
@@ -1925,16 +2165,20 @@
           </div>
           ${on ? `<span class="tcard-mark">${I.check}<span>선택됨</span></span>` : ''}
         </div>
-      <div class="tcard-main">
-        <div class="tcard-briefbox">
-          <p class="tcard-brief-s">실시간 고정 시간표 · 출결·과제·복습 TEST 관리형</p>
-          <p class="tcard-brief-f"><span class="tcard-fit-tag">추천</span><span>${l.operator ? esc(l.operator) + ' · ' : ''}지역 캠퍼스 없으면 이용 불가</span></p>
+        <div class="tcard-main">
+          <div class="tcard-hero">
+            <div class="tprofile" style="--tc:${SUBJ_COLOR[subj] || '#F59E0B'}"><span class="tprofile-mono"><b>${esc(SUBJ_MARK[subj])}·현</b></span></div>
+            <div class="tcard-herotext">
+              <p class="tcard-brief-s">실시간 고정 시간표 · 출결·과제·복습 TEST 관리형</p>
+              <p class="tcard-brief-f"><span class="tcard-fit-tag">추천</span><span>${l.operator ? esc(l.operator) + ' · ' : ''}지역 캠퍼스 없으면 이용 불가</span></p>
+            </div>
+          </div>
+          <div class="tcard-courselist">
+            <div class="tcl-head"><span>현강 라이브 1년 트랙</span><span class="tcl-flow">Q1 → Q2 → Q3 → Q4</span></div>
+            <ul class="tcl-list">${rows || '<li class="tcl-row"><span class="qbadge q-all">1년</span><span class="tcl-name">운영처 안내 확인 필요</span><span class="tcl-meta">현강</span></li>'}</ul>
+            ${names.length > 4 ? `<div class="tcl-more">+${names.length - 4}명 라인업</div>` : ''}
+          </div>
         </div>
-        <div class="tcard-meta">
-          <span class="tcard-meta-chip">현강 라이브</span>
-          <span class="tcard-meta-repr">라인업 ${esc((l.names || []).join(' · '))}</span>
-        </div>
-      </div>
         <div class="tcard-pick ${on ? 'on' : ''}" data-testid="pick-teacher-${subj}-live-${i}" aria-hidden="true">
           ${on ? `${I.check}<span>선택됨 — 다시 누르면 해제</span>` : '<span>카드 아무 곳이나 누르면 선택</span>'}
         </div>
@@ -1952,20 +2196,25 @@
     const key = teacherKeyOf('self', '교재·기출 트랙');
     const sel = selectedTeacherOf(subj);
     const on = !!(sel && sel.key === key);
-    out.cards.push(`<article class="tcard tcard-brief pickable ${on ? 'is-selected' : ''}" role="button" tabindex="0" aria-pressed="${on}" data-action="pick-teacher" data-subj="${subj}" data-key="${esc(key)}" data-idx="0" data-testid="teacher-card-${subj}-self-0">
+    const rows = list.slice(0, 4).map((b) => `<li class="tcl-row"><span class="qbadge q-all">1년</span><span class="tcl-name">${esc(b)}</span><span class="tcl-meta">교재</span></li>`).join('');
+    out.cards.push(`<article class="tcard tcard-brief tcard-photo pickable ${on ? 'is-selected' : ''}" role="button" tabindex="0" aria-pressed="${on}" data-action="pick-teacher" data-subj="${subj}" data-key="${esc(key)}" data-idx="0" data-testid="teacher-card-${subj}-self-0">
       <div class="tcard-head">
         <div class="tcard-who"><h3 class="tcard-name tcard-name-sm">교재·기출 트랙</h3><span class="iplat-badge p-self">독학</span></div>
         ${on ? `<span class="tcard-mark">${I.check}<span>선택됨</span></span>` : ''}
       </div>
       <div class="tcard-main">
-      <div class="tcard-briefbox">
-        <p class="tcard-brief-s">패스 없이 교재·기출·EBS 연계교재로 혼자 돌리는 트랙</p>
-        <p class="tcard-brief-f"><span class="tcard-fit-tag">추천</span><span>자기주도가 되고 비용을 최소화하고 싶은 학생 · 완강률이 무너지면 흐지부지</span></p>
-      </div>
-      <div class="tcard-meta">
-        <span class="tcard-meta-chip">교재 ${list.length}종</span>
-        ${list.length ? `<span class="tcard-meta-repr">${esc(list.join(' → '))}</span>` : ''}
-      </div>
+        <div class="tcard-hero">
+          <div class="tprofile" style="--tc:${SUBJ_COLOR[subj] || '#64748B'}"><span class="tprofile-mono"><b>${esc(SUBJ_MARK[subj])}·독</b></span></div>
+          <div class="tcard-herotext">
+            <p class="tcard-brief-s">패스 없이 교재·기출·EBS 연계교재로 혼자 돌리는 트랙</p>
+            <p class="tcard-brief-f"><span class="tcard-fit-tag">추천</span><span>자기주도가 되고 비용을 최소화하고 싶은 학생 · 완강률이 무너지면 흐지부지</span></p>
+          </div>
+        </div>
+        <div class="tcard-courselist">
+          <div class="tcl-head"><span>교재 ${list.length}종</span><span class="tcl-flow">Q1 → Q2 → Q3 → Q4</span></div>
+          <ul class="tcl-list">${rows || '<li class="tcl-row"><span class="qbadge q-all">1년</span><span class="tcl-name">기출 교재</span><span class="tcl-meta">교재</span></li>'}</ul>
+          ${list.length > 4 ? `<div class="tcl-more">+${list.length - 4}개 교재</div>` : ''}
+        </div>
       </div>
       <div class="tcard-pick ${on ? 'on' : ''}" data-testid="pick-teacher-${subj}-self-0" aria-hidden="true">
         ${on ? `${I.check}<span>선택됨 — 다시 누르면 해제</span>` : '<span>카드 아무 곳이나 누르면 선택</span>'}
@@ -2109,8 +2358,8 @@
       if (typeof s.flowDone === 'boolean') state.flowDone = s.flowDone;
       if (typeof s.stepIdx === 'number') state.stepIdx = Math.max(0, Math.min(STEP_COUNT - 1, s.stepIdx));
       // 저장된 상태 재방문: 이미 분석을 마친 화면(플랫폼 선택·스텝·로드맵·주간)이면 그 화면으로 돌아온다
-      if (s.flowDone && typeof s.view === 'string' && ['steps', 'roadmap', 'weekly', 'admin'].indexOf(s.view) >= 0) state.view = s.view;
-      else if (s.flowDone && s.view === 'platform') state.view = 'steps';
+      if (s.flowDone && typeof s.view === 'string' && ['steps', 'roadmap', 'weekly', 'admin'].indexOf(s.view) >= 0) { state.view = s.view; state.savedView = s.view; }
+      else if (s.flowDone && s.view === 'platform') { state.view = 'steps'; state.savedView = 'steps'; }
     } catch (e) { /* 무시 */ }
   }
   function $quarterById(id) { return DB.csat_year_roadmap.quarters.find((q) => q.id === id); }
@@ -2421,19 +2670,188 @@
   }
 
   /* =========================================================
+     v9 — 로그인/회원가입 게이트 (localStorage SHA-256) · 관리자 비밀번호 잠금(1105)
+     ========================================================= */
+  const USERS_KEY = 'curri_users_v1';
+  const SESSION_KEY = 'curri_session_v1';
+  const ADMIN_SESS_KEY = 'curri_admin_unlocked';
+  const ADMIN_PW_SHA256 = '47c5fbf51c636da0b48309ad799e2e4d0443b9c25b055c6b762d6b6f6d95fc52';
+  function sha256Hex(text) {
+    return new Promise((resolve) => {
+      const fallback = () => {
+        let h = 2166136261 >>> 0;
+        const str = String(text);
+        for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+        resolve('fnv_' + h.toString(16));
+      };
+      try {
+        if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+          window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text)))
+            .then((buf) => resolve(Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('')))
+            .catch(fallback);
+        } else fallback();
+      } catch (e) { fallback(); }
+    });
+  }
+  function loadUsers() { try { return JSON.parse(localStorage.getItem(USERS_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function saveUsers(u) { try { localStorage.setItem(USERS_KEY, JSON.stringify(u)); } catch (e) { /* ignore */ } }
+  function loadSession() { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch (e) { return null; } }
+  function saveSession(sess) { try { if (sess) localStorage.setItem(SESSION_KEY, JSON.stringify(sess)); else localStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ } }
+  function userDisplayName() { return (state.session && (state.session.nickname || state.session.userId)) || ''; }
+  function renderLogin() {
+    state.loginTab = state.loginTab === 'signup' ? 'signup' : 'login';
+    const tab = state.loginTab;
+    const body = tab === 'signup'
+      ? `<div class="login-field"><label for="signup-id">아이디 또는 이메일</label><input id="signup-id" data-testid="signup-id" type="text" autocomplete="username" placeholder="예: sohyeonu5 또는 me@mail.com"></div>
+         <div class="login-field"><label for="signup-pw">비밀번호 <small>4자 이상</small></label><input id="signup-pw" data-testid="signup-pw" type="password" autocomplete="new-password" placeholder="4자 이상"></div>
+         <div class="login-field"><label for="signup-pw2">비밀번호 확인</label><input id="signup-pw2" data-testid="signup-pw2" type="password" autocomplete="new-password" placeholder="한 번 더 입력"></div>
+         <div class="login-field"><label for="signup-nick">닉네임 <small>선택</small></label><input id="signup-nick" data-testid="signup-nick" type="text" placeholder="헤더에 표시할 이름"></div>
+         <div class="login-error" id="signup-error" data-testid="signup-error" hidden></div>
+         <button type="button" class="login-submit" data-action="signup-submit" data-testid="signup-submit">가입하고 시작하기</button>`
+      : `<div class="login-field"><label for="login-id">아이디 또는 이메일</label><input id="login-id" data-testid="login-id" type="text" autocomplete="username" placeholder="가입한 아이디"></div>
+         <div class="login-field"><label for="login-pw">비밀번호</label><input id="login-pw" data-testid="login-pw" type="password" autocomplete="current-password" placeholder="비밀번호"></div>
+         <div class="login-error" id="login-error" data-testid="login-error" hidden></div>
+         <button type="button" class="login-submit" data-action="login-submit" data-testid="login-submit">로그인</button>`;
+    $('#main').innerHTML = `<div class="login-screen" data-testid="login-screen">
+      <div class="login-box">
+        <div class="login-brand"><span class="brand-mark">${I.logo}</span><b>커리 진단</b><small>수능 1년 · 4분기 완주 커리큘럼</small></div>
+        <h1 class="login-title">${tab === 'signup' ? '수능 1년, 지금 시작해요' : '다시 오셨네요'}</h1>
+        <p class="login-lead">${tab === 'signup' ? '계정을 만들면 내 진단·1년 로드맵·주간 체크가 이 브라우저에 이어져요.' : '로그인하고 내 맞춤 커리큘럼으로 바로 이어가세요.'}</p>
+        <div class="login-tabs" role="tablist">
+          <button type="button" class="login-tab ${tab === 'login' ? 'on' : ''}" data-action="login-tab" data-tab="login" data-testid="login-tab-login" role="tab" aria-selected="${tab === 'login'}">로그인</button>
+          <button type="button" class="login-tab ${tab === 'signup' ? 'on' : ''}" data-action="login-tab" data-tab="signup" data-testid="login-tab-signup" role="tab" aria-selected="${tab === 'signup'}">회원가입</button>
+        </div>
+        <div class="login-form" data-testid="login-form-${tab}">${body}</div>
+        <div class="login-foot"><span>정적 사이트 · 계정과 기록은 이 브라우저(localStorage)에만 저장됩니다.</span><button type="button" class="login-admin-link" data-action="login-admin-link" data-testid="login-admin-link">관리자</button></div>
+      </div>
+    </div>`;
+  }
+  function loginError(id, msg) {
+    const el = $('#' + id);
+    if (!el) return;
+    if (msg) { el.textContent = msg; el.hidden = false; } else { el.hidden = true; el.textContent = ''; }
+  }
+  async function doLogin() {
+    const id = (($('#login-id') || {}).value || '').trim();
+    const pw = (($('#login-pw') || {}).value || '');
+    if (!id || !pw) { loginError('login-error', '아이디와 비밀번호를 모두 입력해 주세요.'); return; }
+    const users = loadUsers();
+    const u = users[id];
+    if (!u) { loginError('login-error', '아이디 또는 비밀번호가 맞지 않아요.'); return; }
+    const hash = await sha256Hex(id + ':' + pw);
+    if (hash !== u.pwHash) { loginError('login-error', '아이디 또는 비밀번호가 맞지 않아요.'); return; }
+    state.session = { userId: id, nickname: u.nickname || '' };
+    saveSession(state.session);
+    const target = (state.flowDone && state.savedView && ['steps', 'roadmap', 'weekly', 'input'].indexOf(state.savedView) >= 0) ? state.savedView : 'input';
+    state.view = target;
+    toast(`${u.nickname || id}님, 로그인했습니다.`, 2400);
+    rerender(false); window.scrollTo(0, 0);
+  }
+  async function doSignup() {
+    const id = (($('#signup-id') || {}).value || '').trim();
+    const pw = (($('#signup-pw') || {}).value || '');
+    const pw2 = (($('#signup-pw2') || {}).value || '');
+    const nick = (($('#signup-nick') || {}).value || '').trim();
+    if (!id) { loginError('signup-error', '아이디 또는 이메일을 입력해 주세요.'); return; }
+    if (pw.length < 4) { loginError('signup-error', '비밀번호는 4자 이상으로 만들어 주세요.'); return; }
+    if (pw !== pw2) { loginError('signup-error', '비밀번호 확인이 일치하지 않아요.'); return; }
+    const users = loadUsers();
+    if (users[id]) { loginError('signup-error', '이미 가입된 아이디예요. 로그인 탭에서 들어와 주세요.'); return; }
+    const hash = await sha256Hex(id + ':' + pw);
+    users[id] = { id, nickname: nick, pwHash: hash, createdAt: new Date().toISOString() };
+    saveUsers(users);
+    state.session = { userId: id, nickname: nick };
+    saveSession(state.session);
+    state.view = 'input';
+    toast(`${nick || id}님, 가입 완료 — 바로 시작합니다.`, 2600);
+    rerender(false); window.scrollTo(0, 0);
+  }
+  function doLogout() {
+    state.session = null;
+    saveSession(null);
+    try { sessionStorage.removeItem(ADMIN_SESS_KEY); } catch (e) { /* ignore */ }
+    state.view = 'login'; state.loginTab = 'login';
+    render(); window.scrollTo(0, 0);
+  }
+  function openAdminModal() {
+    if ($('#admin-pw-modal')) return;
+    const div = document.createElement('div');
+    div.id = 'admin-pw-modal'; div.className = 'pw-modal-back'; div.setAttribute('data-testid', 'admin-pw-modal');
+    div.innerHTML = `<div class="pw-modal" role="dialog" aria-modal="true" aria-label="관리자 비밀번호 확인">
+      <div class="pw-modal-title">관리자 확인</div>
+      <p class="pw-modal-sub">관리자 탭은 비밀번호가 필요합니다.</p>
+      <input type="password" id="admin-pw-input" class="pw-input" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="비밀번호" data-testid="admin-pw-input">
+      <div class="pw-error" id="admin-pw-error" data-testid="admin-pw-error" hidden>비밀번호가 맞지 않아요.</div>
+      <div class="pw-actions">
+        <button type="button" class="btn btn-ghost btn-sm" data-action="admin-pw-close" data-testid="admin-pw-close">취소</button>
+        <button type="button" class="btn btn-primary btn-sm" data-action="admin-pw-submit" data-testid="admin-pw-submit">열기</button>
+      </div>
+    </div>`;
+    document.body.appendChild(div);
+    setTimeout(() => { const inp = $('#admin-pw-input'); if (inp) inp.focus(); }, 30);
+  }
+  function closeAdminModal() { const m = $('#admin-pw-modal'); if (m) m.remove(); }
+  function requestAdminAccess() {
+    try { if (sessionStorage.getItem(ADMIN_SESS_KEY) === '1') { state.view = 'admin'; saveState(); rerender(false); window.scrollTo(0, 0); return; } } catch (e) { /* ignore */ }
+    openAdminModal();
+  }
+  async function submitAdminPassword() {
+    const inp = $('#admin-pw-input');
+    const pw = (inp && inp.value || '').trim();
+    const hash = await sha256Hex(pw);
+    if (hash === ADMIN_PW_SHA256 || (hash.indexOf('fnv_') === 0 && pw === '1105')) {
+      try { sessionStorage.setItem(ADMIN_SESS_KEY, '1'); } catch (e) { /* ignore */ }
+      closeAdminModal();
+      state.view = 'admin'; saveState(); rerender(false); window.scrollTo(0, 0);
+    } else {
+      const err = $('#admin-pw-error');
+      if (err) { err.textContent = '비밀번호가 맞지 않아요.'; err.hidden = false; }
+      if (inp) { inp.value = ''; inp.focus(); }
+    }
+  }
+  function jumpWeekQuarter(qid) {
+    const flat = yearFlatWeeks();
+    const f = flat.find((x) => x.qid === qid);
+    if (!f) return;
+    state.quarter = f.qid; state.subperiod = f.spid; state.weekIdx = f.weekIdx;
+    state.dayPicked = false; state.day = null;
+    ensureValidDrill(); saveState();
+    rerender(false); window.scrollTo(0, 0);
+    toast(`${f.qid} ${Q_SHORT[f.qid]} · ${f.spLabel} ${f.weekNo}주차로 이동`, 1800);
+  }
+  function navWeek(dir) {
+    const flat = yearFlatWeeks();
+    if (!flat.length) return;
+    let idx = flat.findIndex((x) => x.qid === state.quarter && x.spid === state.subperiod && x.weekIdx === state.weekIdx);
+    if (idx < 0) idx = 0;
+    const next = Math.max(0, Math.min(flat.length - 1, idx + dir));
+    if (next === idx) return;
+    const f = flat[next];
+    state.quarter = f.qid; state.subperiod = f.spid; state.weekIdx = f.weekIdx;
+    state.dayPicked = false; state.day = null;
+    ensureValidDrill(); saveState();
+    if (state.view === 'weekly') { rerender(false); window.scrollTo(0, 0); }
+    else rerender(true);
+    toast(`${f.label}로 이동`, 1800);
+  }
+
+  /* =========================================================
      상단바
      ========================================================= */
   function renderTopbar() {
     const el = $('#topbar');
     const v = state.view;
+    const userBtn = state.session ? `<button class="topbar-user" data-action="logout" data-testid="logout-btn" title="로그아웃"><span class="tu-name">${esc(userDisplayName())}</span><span class="tu-out"> · 로그아웃</span></button>` : '';
     let inner;
-    if (v === 'input') {
+    if (v === 'login') {
+      inner = '';
+    } else if (v === 'input') {
       inner = `<div class="topbar-inner">
         <div class="topbar-title" style="display:flex;align-items:center;gap:9px">
           <span class="brand-mark">${I.logo}</span>
           <span>커리 진단<small>고교 맞춤 커리큘럼 · 수능 1년</small></span>
         </div>
-        <button class="topbar-admin" data-action="go-admin" data-testid="topbar-admin" aria-label="관리자 화면">관리자</button>
+        <div class="topbar-right">${userBtn}<button class="topbar-admin" data-action="go-admin" data-testid="topbar-admin" aria-label="관리자 화면">관리자</button></div>
       </div>`;
     } else if (v === 'analyzing' || v === 'steps') {
       inner = `<div class="topbar-inner"></div>`;
@@ -2441,6 +2859,7 @@
       inner = `<div class="topbar-inner">
         <button class="icon-btn" data-action="back" aria-label="뒤로 가기">${I.back}</button>
         <div class="topbar-title">관리자<small>DB 탐색 · 상태 보기 · 메모</small></div>
+        <div class="topbar-right">${userBtn}</div>
       </div>`;
     } else {
       const title = v === 'roadmap' ? '맞춤 학습 로드맵' : '주간 체크리스트';
@@ -2448,11 +2867,13 @@
       inner = `<div class="topbar-inner">
         <button class="icon-btn" data-action="back" aria-label="뒤로 가기">${I.back}</button>
         <div class="topbar-title">${title}<small>${esc(sub)}</small></div>
+        <div class="topbar-right">${userBtn}
         <button class="topbar-admin" data-action="go-admin" data-testid="topbar-admin" aria-label="관리자 화면">관리자</button>
         <button class="topbar-paid ${state.paidPreview ? 'on' : ''}" data-action="toggle-paid" aria-pressed="${state.paidPreview}" title="유료 전환 미리보기">
           <span>유료 미리보기</span><span class="switch ${state.paidPreview ? 'on' : ''}"></span>
         </button>
         <button class="topbar-print" data-action="print">${I.print}<span class="tpl-text">PDF 요약</span></button>
+        </div>
       </div>`;
     }
     el.innerHTML = inner;
@@ -3115,6 +3536,7 @@
         ${open ? `<div class="week-body">
           <div class="week-goal"><b>핵심 목표</b> — ${esc(w.goal)}</div>
           ${weekHoursBlocksHTML(w, alloc, curQ.id, sp, idx)}
+          ${weekDayPlanHTML(curQ.id, sp, idx)}
           <div class="week-check"><b>체크</b> — ${esc(w.check || '')}</div>
           <div class="week-cta">
             <button type="button" class="btn btn-primary btn-sm" data-action="open-week" data-week="${idx}">이 주차 주간 체크리스트 열기 ${I.arrow}</button>
@@ -3132,8 +3554,8 @@
     return `<div class="section" id="drilldown">
       <div class="section-head">
         <div>
-          <div class="section-title">${I.cal} 3단 로드맵 — 분기 → 구간 → 4주</div>
-          <div class="section-sub">탭을 내려가면 그 주에 뭘 몇 시간 하는지 나옵니다. 분·문제 번호가 아니라 시간 단위.</div>
+          <div class="section-title">${I.cal} 1년 완주 상세 — 분기 → 세부 기간 → 주차 → 요일</div>
+          <div class="section-sub">4분기 어디를 눌러도 세부 기간 → 1~4주차 → 요일별 몇 강~몇 강까지 끊김 없이 이어집니다.</div>
         </div>
       </div>
       <div class="tabs" role="tablist" aria-label="분기">${qTabs}</div>
@@ -3331,7 +3753,7 @@
     const selHere = selT && selT.platform === platform && selT.kind === 'teacher';
     const bandWhy = selHere ? (TEACHER_DESC[selT.instructor] || pb.why || '') : (pb.why || '');
     const trackList = selHere
-      ? selT.courses.map((c) => `${c.short || c.name} · 총 ${c.lectures_total}강${c.avg_min ? ` · 평균 ${c.avg_min}분` : ` · 평균 미표시(${KOR_STD_MIN}분 가정)`}`)
+      ? orderedTeacherCourses(selT).map((c) => isPlannedCourse(c) ? `${c.short || c.name} · ${c.quarter} 개강 예정(강수 미공개 · 공식 연간 커리 기준)` : `${c.short || c.name} · ${c.quarter} · 총 ${c.lectures_total}강${c.avg_min ? ` · 평균 ${c.avg_min}분` : ` · 평균 미표시(${KOR_STD_MIN}분 가정)`}`)
       : (pb.track || []);
     const bookList = selHere ? selT.courses.map((c) => c.name) : (pb.textbooks || []);
     return `<div class="iplat" data-iplat="${platform}">
@@ -3529,22 +3951,37 @@
   }
 
   function summaryCoverHTML(c, i, total) {
-    const cover = COURSE_COVERS[c.id] || '';
-    const fallback = bookCoverTextHTML(c, i, total);
-    if (!cover) return fallback;
-    return `<img class="v7-cover-img" src="${esc(cover)}" alt="${esc(c.short || c.name)} 표지" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><div class="v7-cover-fallback" style="display:none"><span class="v7-cover-kicker">${esc(c.basis || '공식 강좌')}</span><span class="v7-cover-title">${esc(c.short || c.name)}</span><span class="v7-cover-sub">${esc(c.instructor || '')} · ${i + 1}/${total}</span></div>`;
+    return courseCoverHTML(c, i, total);
   }
-
-  function summaryBookSlideHTML(subj, plan, c, i, total, qMap) {
-    const q = qMap[c.id] || '';
-    const qLabel = q ? `${Q_SHORT[q] || ''} · ${q}` : '기간 미배정';
+  /* v9 — 4분기 미니 타임라인 (현재 책의 분기 + 이번 달 분기 표시) */
+  function qMiniHTML(q, testid, suffix) {
+    const cur = currentCalendarQuarter();
+    return `<div class="v9-qmini" data-testid="${esc(testid)}">${Q_IDS.map((qq) => `<span class="v9-qm ${qq === q ? 'on' : ''} ${qq === cur ? 'now' : ''}" data-q="${qq}"><b>${qq}</b><i>${esc(Q_SHORT[qq])}</i>${qq === cur ? '<em>이번 달</em>' : ''}</span>`).join('')}</div>`;
+  }
+  function summaryYearMapHTML(subj, plan, qcur, idx) {
+    const byQ = { Q1: [], Q2: [], Q3: [], Q4: [] };
+    plan.courses.forEach((c) => { const q = courseQuarterOf(c); if (byQ[q]) byQ[q].push(c); });
+    return `<div class="v9-yearmap" data-testid="summary-yearmap-${subj}-${idx}">${Q_IDS.map((q) => {
+      const arr = byQ[q] || [];
+      const names = arr.map((c) => c.short || c.name);
+      const s = names.length ? `${names[0]}${names.length > 1 ? ` +${names.length - 1}` : ''}` : '복습·기출';
+      const planned = arr.length > 0 && arr.every((c) => isPlannedCourse(c));
+      return `<div class="v9-ym ${q === qcur ? 'on' : ''}" data-q="${q}" title="${esc(names.join(' · '))}"><b>${q}</b><span>${esc(s)}</span>${planned ? '<i>예정</i>' : ''}</div>`;
+    }).join('')}</div>`;
+  }
+  function summaryBookSlideHTML(subj, plan, c, i, total, qMap, sched) {
+    const q = qMap[c.id] || courseQuarterOf(c);
+    const qLabel = q ? `${q} · ${Q_SHORT[q] || ''}` : '기간 미배정';
     const stage = `${i + 1}단계 / ${total}`;
-    return `<div class="v8-bookcard" data-testid="summary-book-${subj}-${i}" data-book-id="${esc(c.id)}">
+    const planned = isPlannedCourse(c);
+    return `<div class="v8-bookcard v9-bookcard" data-testid="summary-book-${subj}-${i}" data-book-id="${esc(c.id)}">
       <div class="v8-bookhead">
         <span class="subj-mark ${subj}">${SUBJ_MARK[subj]}</span>
         <span class="v8-booksubj" data-testid="summary-book-subj-${subj}-${i}">${esc(SUBJ_NAME[subj])} · ${esc(plan.instructor)}</span>
         <span class="v8-booklocal" data-testid="summary-book-local-${subj}-${i}">${i + 1} / ${total}</span>
       </div>
+      ${qMiniHTML(q, `summary-qmini-${subj}-${i}`, subj + i)}
+      ${summaryYearMapHTML(subj, plan, q, i)}
       <div class="v8-coverwrap">
         <div class="v7-cover v8-cover" data-theme="${(i % 5) + 1}">${summaryCoverHTML(c, i, total)}</div>
       </div>
@@ -3554,10 +3991,11 @@
       </div>
       <div class="v8-bookname" data-testid="summary-book-name-${subj}-${i}">${esc(c.name)}</div>
       <div class="v7-bookstats v8-bookstats">
-        <span class="tcourse-badge">총 ${esc(c.lectures_total)}강</span>
-        <span>${c.avg_min ? `평균 ${esc(c.avg_min)}분` : `평균 시간 미표시(${KOR_STD_MIN}분 가정)`}</span>
+        <span class="tcourse-badge">${esc(planned ? '강수 미공개' : `총 ${esc(c.lectures_total)}강`)}</span>
+        <span>${esc(courseAvgLabel(c))}</span>
         <span class="tcourse-basis">${esc(c.basis || '')}</span>
       </div>
+      <div class="v9-booksched" data-testid="summary-book-sched-${subj}-${i}">${esc(scheduleTextFor(sched, c))}</div>
       <p class="v8-bookblurb" data-testid="summary-book-blurb-${subj}-${i}">${esc(courseBlurb(c, subj))}</p>
     </div>`;
   }
@@ -3667,8 +4105,9 @@
       firstIdx[subj] = slides.length;
       if (plan.kind === 'teacher') {
         const qMap = courseQuarterMap(subj, plan.platform, plan.instructor);
+        const sched = annualScheduleFor(subj, plan.platform, plan.instructor);
         plan.courses.forEach((c, i) => {
-          slides.push({ subj, html: summaryBookSlideHTML(subj, plan, c, i, plan.courses.length, qMap) });
+          slides.push({ subj, html: summaryBookSlideHTML(subj, plan, c, i, plan.courses.length, qMap, sched) });
         });
       } else {
         slides.push({ subj, html: summaryTrackSlideHTML(subj, plan) });
@@ -3991,6 +4430,89 @@
     }
   }
 
+  /* =========================================================
+     v9 — 수능 1년 · 4분기(Q1~Q4) 완주 로드맵 + 요일별 실행 계획
+     ========================================================= */
+  function subjYearPlanInfo(subj) {
+    const plan = summaryPlanFor(subj);
+    if (!plan) return null;
+    const sched = plan.kind === 'teacher' ? annualScheduleFor(subj, plan.platform, plan.instructor) : {};
+    return { subj, plan, sched };
+  }
+  function quarterCoursesOf(info, qid) {
+    if (!info || !info.plan) return { real: [], planned: [] };
+    if (info.plan.kind !== 'teacher') return { real: [], planned: [], track: true };
+    const arr = info.plan.courses.filter((c) => courseQuarterOf(c) === qid);
+    return { real: arr.filter((c) => !isPlannedCourse(c)), planned: arr.filter((c) => isPlannedCourse(c)), all: arr };
+  }
+  function renderYearRoadmap() {
+    const infos = SUBJ_KEYS.map(subjYearPlanInfo).filter(Boolean);
+    const cur = currentCalendarQuarter();
+    const qData = DB.csat_year_roadmap.quarters || [];
+    const cards = Q_IDS.map((qid) => {
+      const q = qData.find((x) => x.id === qid) || {};
+      const active = state.quarter === qid;
+      let rows = '', totalLect = 0, plannedCnt = 0;
+      infos.forEach((info) => {
+        const qc = quarterCoursesOf(info, qid);
+        const subj = info.subj;
+        if (qc.track) {
+          rows += `<li><span class="yq-subj subj-${subj}">${SUBJ_TAB[subj]}</span><span class="yq-courses">${esc(info.plan.instructor || PLATFORM_LABEL[info.plan.platform] || '트랙')} · ${qid === 'Q1' ? '기초·개념' : qid === 'Q2' ? '기출·내신 병행' : qid === 'Q3' ? '심화·N제' : '실모·파이널'}</span><span class="yq-cnt">트랙</span></li>`;
+          return;
+        }
+        const names = (qc.all || []).map((c) => c.short || c.name);
+        const realN = qc.real.reduce((a, c) => a + (Number(c.lectures_total) || 0), 0);
+        totalLect += realN; plannedCnt += qc.planned.length;
+        const label = names.length ? names.join(' · ') : '복습·기출 회독·실모 루틴';
+        const cnt = realN ? `${realN}강${qc.planned.length ? ' +예정' : ''}` : (qc.planned.length ? '개강 예정' : '루틴');
+        rows += `<li><span class="yq-subj subj-${subj}">${SUBJ_TAB[subj]}</span><span class="yq-courses" title="${esc(label)}">${esc(label)}</span><span class="yq-cnt">${esc(cnt)}</span></li>`;
+      });
+      return `<button type="button" class="year-qcard q-${qid.toLowerCase()} ${active ? 'active' : ''} ${qid === cur ? 'now' : ''}" data-action="set-quarter" data-value="${qid}" data-from="year" data-testid="year-q-${qid}" aria-pressed="${active}">
+        <div class="yq-head">
+          <span class="yq-badge">${qid}</span>
+          <div class="yq-title"><b>${esc(Q_META[qid].theme)}</b><small>${esc(Q_SHORT[qid])} · ${qid === cur ? '이번 달 포함 분기' : esc(Q_META[qid].desc.split(' · ')[1] || '')}</small></div>
+          <span class="yq-go">${I.next}</span>
+        </div>
+        <div class="yq-goal">${esc(pickSentences(q.goal || Q_META[qid].desc, 52))}</div>
+        <ul class="yq-list">${rows}</ul>
+        <div class="yq-foot"><span>완주 강좌 총 ${totalLect}강${totalLect ? ` · 주 약 ${Math.max(1, Math.round(totalLect / Math.max(1, quarterOffsets()[qid].count)))}강 페이스` : (plannedCnt ? `개강 예정 ${plannedCnt}개 · 파이널 루틴` : '복습·기출 루틴')}</span><span>${active ? '지금 보는 분기' : '눌러서 세부 기간 보기'}</span></div>
+      </button>`;
+    }).join('');
+    return `<div class="section v9-yearroadmap" data-testid="year-roadmap">
+      <div class="section-head">
+        <div>
+          <div class="section-title">${I.cal} 수능 1년 · 4분기 로드맵</div>
+          <div class="section-sub">Q1(12~2월) → Q2(3~5월) → Q3(6~8월) → Q4(9~11월). 끊기지 않고 1년을 쭉 타는 전체 커리 — 분기를 누르면 세부 기간 → 주차 → 요일 순서로 내려갑니다.</div>
+        </div>
+      </div>
+      <div class="year-flowline" aria-hidden="true"><span>Q1</span><i></i><span>Q2</span><i></i><span>Q3</span><i></i><span>Q4</span></div>
+      <div class="year-grid" role="group" aria-label="수능 1년 4분기 로드맵">${cards}</div>
+    </div>`;
+  }
+
+  function weekDayPlanHTML(qid, sp, weekIdx) {
+    const acad = (state.form && state.form.academyDays) || [];
+    const cards = DAYS.map((day) => {
+      if (acad.indexOf(day) >= 0) return `<div class="wdp-day academy"><div class="wdp-dh">${day}</div><div class="wdp-acad">학원 (자동 비움)</div></div>`;
+      const lines = [];
+      SUBJ_KEYS.forEach((subj) => {
+        const t = courseDayTextAt(subj, qid, sp, weekIdx, day);
+        if (t) lines.push(`<li><span class="wdp-tag subj-${subj}">${SUBJ_TAB[subj]}</span><span class="wdp-text">${esc(t)}</span></li>`);
+      });
+      if (day === '일' && isInquiryRotation(PHASE_BY_SUB[sp.id])) {
+        const gs = effGrade(state.form.grades.social), gsc = effGrade(state.form.grades.science);
+        const which = gs > gsc ? '통합사회' : gsc > gs ? '통합과학' : '통합사회·통합과학';
+        lines.push(`<li><span class="wdp-tag subj-inq">탐구</span><span class="wdp-text">${which} 주간 복습 · 약한 쪽 보강 (격일)</span></li>`);
+      }
+      if (!lines.length) lines.push('<li><span class="wdp-tag subj-rest">휴식</span><span class="wdp-text">오답 정리·주간 복습</span></li>');
+      return `<div class="wdp-day"><div class="wdp-dh">${day}</div><ul class="wdp-list">${lines.join('')}</ul></div>`;
+    }).join('');
+    return `<div class="v9-weekdays" data-testid="week-days-${qid}-${sp.id}-${weekIdx}">
+      <div class="v9-weekdays-head">요일별 실행 계획 — <b>몇 강~몇 강</b> / 복습·실모</div>
+      <div class="wdp-grid">${cards}</div>
+    </div>`;
+  }
+
   function renderRoadmapSummary() {
     const rows = SUBJ_KEYS.map((k, i) => {
       const chip = viewChip(k, state.chips[k]);
@@ -4041,6 +4563,7 @@
       </div>
       ${paidBarHTML()}
 
+      ${isNaesin ? '' : renderYearRoadmap()}
       <div class="section" data-testid="roadmap-summary-sec">${renderRoadmapSummary()}</div>
       <div class="section">${renderPitfallCard()}</div>
       <div class="section">${renderAllocCard()}</div>
@@ -4231,6 +4754,111 @@
     return i >= 0 ? i : todayIdx();
   }
 
+  /* =========================================================
+     v9 — 주간 체크리스트 보강: SVG 도넛 시간표 · 오답 메모 · 1년 위치/주차 이동
+     ========================================================= */
+  function loadMemoStore() { try { return JSON.parse(localStorage.getItem('curri_memo_v1') || '{}') || {}; } catch (e) { return {}; } }
+  function saveMemoStore(store) { try { localStorage.setItem('curri_memo_v1', JSON.stringify(store)); } catch (e) { /* ignore */ } }
+  function memoKeyOf(plan, day) { return `${plan.key}|${day.day}`; }
+  function yearFlatWeeks() {
+    const out = [];
+    ((DB.csat_year_roadmap && DB.csat_year_roadmap.quarters) || []).forEach((q) => {
+      (q.subperiods || []).forEach((sp) => {
+        (sp.weeks || []).forEach((w, i) => out.push({ qid: q.id, spid: sp.id, weekIdx: i, spLabel: sp.label, weekNo: w.week, label: `${q.id} · ${sp.label} ${w.week}주차` }));
+      });
+    });
+    return out;
+  }
+  function weeklyDonutHTML(plan, p, day, items) {
+    if (!day || day.academy || !items.length) {
+      return `<div class="card v9-donutcard" data-testid="weekly-donut"><div class="v9-donut-head"><div class="section-title">${I.chart} 오늘 공부 시간</div><span class="v9-donut-sub">${day && day.academy ? '학원 (자동 비움)' : '오늘 계획 없음'}</span></div><div class="v9-donut-empty">${day && day.academy ? '등원일이라 오늘 시간표는 비워 뒀어요.' : '오늘 배정된 학습 블록이 없어요.'}</div></div>`;
+    }
+    const groups = [];
+    const findG = (k) => groups.find((g) => g.key === k);
+    items.forEach((it) => {
+      const k = it.subject || 'review';
+      let g = findG(k);
+      if (!g) { g = { key: k, name: it.subjectLabel || ({ korean: '국어', math: '수학', english: '영어', social: '통합사회', science: '통합과학', inquiry: '탐구', review: '회복·오답' }[k] || k), color: SUBJ_COLOR[k] || '#64748B', hours: 0, done: 0, marks: [] }; groups.push(g); }
+      const h = Number(it.hours) || 0;
+      const m = taskMarkOf(p, it.id);
+      g.hours += h;
+      g.done += h * (m === 'done' ? 1 : m === 'half' ? 0.5 : 0);
+      g.marks.push(m);
+    });
+    const total = round1(groups.reduce((a, g) => a + g.hours, 0));
+    const doneH = round1(groups.reduce((a, g) => a + g.done, 0));
+    const C = 2 * Math.PI * 44;
+    let off = 0;
+    const segs = groups.map((g) => {
+      const frac = total > 0 ? g.hours / total : 0;
+      const len = Math.max(0, frac * C);
+      const seg = `<circle class="v9-donut-seg" data-testid="donut-seg-${esc(g.key)}" data-subj="${esc(g.key)}" cx="60" cy="60" r="44" fill="none" stroke="${g.color}" stroke-width="15" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" stroke-linecap="butt" transform="rotate(-90 60 60)"></circle>`;
+      off += len;
+      return seg;
+    }).join('');
+    const legend = groups.map((g) => {
+      const pct = total > 0 ? Math.round(g.hours / total * 100) : 0;
+      let st = '';
+      if (g.marks.length && g.marks.every((m) => m === 'done')) st = '<span class="v9-dl-state done">○</span>';
+      else if (g.marks.some((m) => m === 'done' || m === 'half')) st = '<span class="v9-dl-state half">△</span>';
+      else if (g.marks.length && g.marks.every((m) => m === 'miss')) st = '<span class="v9-dl-state miss">✕</span>';
+      else st = '<span class="v9-dl-state none">·</span>';
+      return `<li data-testid="donut-legend-${esc(g.key)}"><span class="v9-dl-dot" style="background:${g.color}"></span><span class="v9-dl-name">${esc(g.name)}</span><span class="v9-dl-h">${fmt1(g.hours)}h · ${pct}%</span>${st}</li>`;
+    }).join('');
+    return `<div class="card v9-donutcard" data-testid="weekly-donut">
+      <div class="v9-donut-head"><div class="section-title">${I.chart} 오늘 공부 시간 — 원형 표</div><span class="v9-donut-sub">○100% · △50%</span></div>
+      <div class="v9-donut-body">
+        <div class="v9-donut-svgwrap">
+          <svg viewBox="0 0 120 120" class="v9-donut-svg" role="img" aria-label="오늘 과목별 공부 시간 원형 차트">
+            <circle cx="60" cy="60" r="44" fill="none" stroke="#EDF1F6" stroke-width="15"></circle>
+            ${segs}
+          </svg>
+          <div class="v9-donut-center"><span class="v9-dc-total" data-testid="weekly-donut-total">오늘 총 ${fmtN(total)}h</span><b class="v9-dc-done" data-testid="weekly-donut-done">완료 ${fmtN(doneH)}h</b></div>
+        </div>
+        <ul class="v9-donut-legend" data-testid="weekly-donut-legend">${legend}</ul>
+      </div>
+    </div>`;
+  }
+  function weeklyMemoHTML(plan, day) {
+    const store = loadMemoStore();
+    const val = store[memoKeyOf(plan, day && day.day ? day : (plan.days[state.day] || plan.days[0]))] || '';
+    return `<div class="card v9-memoc" data-testid="weekly-memo-card">
+      <div class="v9-donut-head"><div class="section-title">${I.note} 오늘의 복습·오답 메모</div><span class="v9-donut-sub">자동 저장</span></div>
+      <textarea id="weekly-memo" class="v9-memo" data-testid="weekly-memo" rows="2" maxlength="240" placeholder="오늘 막힌 문제·내일 다시 볼 것 한 줄">${esc(val)}</textarea>
+    </div>`;
+  }
+  function weeklyYearPosHTML(plan) {
+    const flat = yearFlatWeeks();
+    const idx = flat.findIndex((x) => x.qid === state.quarter && x.spid === state.subperiod && x.weekIdx === state.weekIdx);
+    const curQ = state.quarter;
+    const qi = qIndex(curQ);
+    const pills = Q_IDS.map((q, k) => `<button type="button" class="v9-yp-q ${q === curQ ? 'on' : ''} ${k < qi ? 'done' : ''}" data-action="week-jump-q" data-qid="${q}" data-testid="weekly-jump-${q}" aria-pressed="${q === curQ}"><b>${q}</b><i>${esc(Q_SHORT[q])}</i></button>${k < 3 ? '<span class="v9-yp-arrow">→</span>' : ''}`).join('');
+    let total = 0, pos = 1;
+    ((DB.csat_year_roadmap && DB.csat_year_roadmap.quarters) || []).forEach((q) => {
+      (q.subperiods || []).forEach((sp) => {
+        const cnt = subperiodWeekCount(sp);
+        for (let i = 0; i < cnt; i++) {
+          total++;
+          if (q.id === state.quarter && sp.id === state.subperiod && i === (state.weekIdx | 0)) pos = total;
+        }
+      });
+    });
+    total = total || 48;
+    const cur = idx >= 0 ? flat[idx] : null;
+    const prevDisabled = idx <= 0;
+    const nextDisabled = idx < 0 || idx >= flat.length - 1;
+    return `<div class="card v9-yearpos" data-testid="weekly-year-position">
+      <div class="v9-donut-head"><div class="section-title">${I.cal} 1년 중 지금 위치</div><span class="v9-donut-sub" data-testid="weekly-year-pos-label">${esc(cur ? cur.label : `${curQ} 진행 중`)} · ${pos}/${total}주</span></div>
+      <div class="v9-yp-flow" data-testid="weekly-year-qflow">${pills}</div>
+      <div class="v9-yp-bar" role="progressbar" aria-valuemin="1" aria-valuemax="${total}" aria-valuenow="${pos}"><i style="width:${Math.round(pos / total * 100)}%"></i></div>
+      <div class="v9-yp-now">지금: <b>${esc(curQ)} ${esc(Q_SHORT[curQ])}</b> · ${esc(cur ? `${cur.spLabel} ${cur.weekNo}주차` : plan.weekLabel)}</div>
+      <div class="v9-yp-nav">
+        <button type="button" class="btn btn-soft btn-sm" data-action="week-nav" data-dir="-1" data-testid="weekly-week-prev" ${prevDisabled ? 'disabled' : ''}>← 이전 주차</button>
+        <button type="button" class="btn btn-soft btn-sm" data-action="week-nav" data-dir="1" data-testid="weekly-week-next" ${nextDisabled ? 'disabled' : ''}>다음 주차 →</button>
+      </div>
+    </div>`;
+  }
+
   function renderWeekly() {
     const plan = buildWeekPlan();
     const p = getProgress(plan.key);
@@ -4326,7 +4954,8 @@
               <span>○${done} △${tc.half} ✕${tc.miss}</span>
             </div>
             <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="progress-fill" id="progress-fill" style="width:${pct}%"></div></div>
-            ${(plan.courseSummaries || []).map((cs) => `<div class="week-kor-plan" data-testid="${cs.subj === 'korean' ? 'weekly-korean-plan' : 'weekly-' + cs.subj + '-plan'}"><span class="wk-tag">${esc(SUBJ_TAB[cs.subj] || cs.subj)}</span><span>${esc(cs.text)}</span></div>`).join('')}
+            <div class="weekly-qflow" data-testid="weekly-top-qflow" aria-label="Q1~Q4 중 지금 위치">${Q_IDS.map((q, k) => `<span class="wqf ${q === state.quarter ? 'on' : ''} ${k < qIndex(state.quarter) ? 'done' : ''}"><b>${q}</b><i>${esc(Q_SHORT[q])}</i></span>${k < 3 ? '<em>→</em>' : ''}`).join('')}<span class="wqf-now" data-testid="weekly-top-qnow">지금 ${esc(state.quarter)} · ${esc(state.subperiod === 'dec' ? '12월' : (($quarterById(state.quarter) || {}).subperiods || []).filter((x) => x.id === state.subperiod).map((x) => x.label)[0] || '')}</span></div>
+            ${(plan.courseSummaries || []).map((cs) => `<div class="week-kor-plan" data-testid="${cs.subj === 'korean' ? 'weekly-korean-plan' : 'weekly-' + cs.subj + '-plan'}"><span class="wk-tag">${esc(SUBJ_TAB[cs.subj] || cs.subj)}</span><span class="wk-body">${cs.pickName ? `<i class="wk-pick">${esc(cs.pickName)}</i>` : ''}<b class="wk-main">${esc(cs.main || '')}</b><span class="wk-chips">${(cs.chips || []).map((ch) => `<span class="wk-chip">${esc(ch)}</span>`).join('')}</span></span></div>`).join('')}
             <div class="day-tabs" role="tablist" aria-label="요일">${dayTabs}</div>
           </div>
           <div class="week-extras">
@@ -4346,6 +4975,9 @@
             <div style="margin-top:8px">${panel}</div>
             <div class="task-legend" data-testid="task-legend"><span class="lg done">○ 했다</span><span class="lg half">△ 일부</span><span class="lg miss">✕ 못 했다</span><span class="lg hint">누를 때마다 ○ → △ → ✕ → 빈칸 순서로 바뀝니다</span></div>
           </div>
+          <div id="weekly-donut-wrap">${weeklyDonutHTML(plan, p, day, dayItems)}</div>
+          ${weeklyMemoHTML(plan, day)}
+          ${weeklyYearPosHTML(plan)}
           ${carryHTML}
           <div class="weekly-footer">
             <button class="btn btn-ghost btn-sm" data-action="go-roadmap">${I.back.replace('<svg', '<svg style="width:15px;height:15px"')} 로드맵으로</button>
@@ -4389,6 +5021,8 @@
     });
     // 현재 날짜 헤더/아이템
     const day = disp[state.day];
+    const dwrap = $('#weekly-donut-wrap');
+    if (dwrap && day) dwrap.innerHTML = weeklyDonutHTML(plan, p, day, day.items);
     const headMeta = $('.day-head-meta');
     if (day && headMeta && !day.academy) {
       const dh = round1(day.items.reduce((a, it) => a + (Number(it.hours) || 0), 0));
@@ -4612,7 +5246,7 @@
       if (tp) Object.keys(tp.quarters || {}).forEach((q) => (tp.quarters[q] || []).forEach((id) => { qMap[id] = q; }));
       const rows = cs.map((c) => `<tr data-admin-search-item data-search="${esc([n, c.name, c.short || '', c.instructor, adminPlatformLabel(p)].join(' '))}">
           <td><b>${esc(c.name)}</b><div class="admin-small">${esc(c.id)} · ${esc(c.basis || '')}</div></td>
-          <td class="r">${esc(c.lectures_total)}강</td>
+          <td class="r">${isPlannedCourse(c) ? '강수 미공개' : esc(c.lectures_total) + '강'}</td>
           <td class="r">${c.avg_min ? esc(c.avg_min) + '분' : '미표시'}</td>
           <td class="r">${esc(qMap[c.id] || '—')}${qMap[c.id] ? ' · ' + esc(Q_SHORT[qMap[c.id]] || '') : ''}</td>
           <td class="admin-small">${esc(c.status || '')}</td>
@@ -4641,7 +5275,7 @@
       });
     });
     const searchList = allItems.map(({ pk, sk, c }) => `<div class="admin-search-row" data-admin-search-item data-search="${esc([pk, sk, c.instructor, c.name, c.short || '', c.id].join(' '))}">
-      <span class="admin-badge p-${esc(pk)}">${esc(PLATFORM_SHORT[pk] || pk)}</span><span class="admin-tag">${esc(SUBJ_TAB[sk] || sk)}</span><b>${esc(c.instructor)}</b><span>${esc(c.name)}</span><span class="admin-small">${esc(c.lectures_total)}강 · ${c.avg_min ? esc(c.avg_min) + '분' : '평균 미표시'} · ${esc(c.basis || '')}</span>
+      <span class="admin-badge p-${esc(pk)}">${esc(PLATFORM_SHORT[pk] || pk)}</span><span class="admin-tag">${esc(SUBJ_TAB[sk] || sk)}</span><b>${esc(c.instructor)}</b><span>${esc(c.name)}</span><span class="admin-small">${isPlannedCourse(c) ? '강수 미공개' : esc(c.lectures_total) + '강'} · ${c.avg_min ? esc(c.avg_min) + '분' : '평균 미표시'} · ${esc(c.basis || '')}</span>
     </div>`).join('');
 
     // 원시 JSON
@@ -4791,7 +5425,7 @@
         const nm = SUBJ_NAME[subj].replace('통합', '');
         if (selP && selP.kind === 'teacher' && selP.platform === pl) {
           const cs = selP.courses;
-          const names = cs.slice(0, 3).map((c) => `${c.short || c.name}(${c.lectures_total}강)`).join('·') + (cs.length > 3 ? ` 외 ${cs.length - 3}강좌` : '');
+          const names = cs.slice(0, 3).map((c) => `${c.short || c.name}(${isPlannedCourse(c) ? '강수 미공개' : c.lectures_total + '강'})`).join('·') + (cs.length > 3 ? ` 외 ${cs.length - 3}강좌` : '');
           return `${nm} <b>${esc(selP.instructor)}</b> — ${esc(names)}`;
         }
         if (selP && selP.kind === 'live' && pl === 'live') return `${nm} ${esc(selP.instructor)}`;
@@ -4885,7 +5519,9 @@
     const stepsMode = state.view === 'steps' || state.view === 'analyzing';
     document.body.classList.toggle('steps-mode', stepsMode);
     document.body.classList.toggle('admin-mode', state.view === 'admin');
+    document.body.classList.toggle('login-mode', state.view === 'login');
     renderTopbar();
+    if (state.view === 'login') { renderLogin(); return; }
     if (state.view === 'input') renderInput();
     else if (state.view === 'analyzing') renderAnalyzing();
     else if (state.view === 'steps') renderStepFlow();
@@ -4984,7 +5620,16 @@
         track.scrollTo({ left: idx * (track.clientWidth || 1), behavior: 'auto' });
         break;
       }
-      case 'go-admin': { state.view = 'admin'; saveState(); rerender(false); window.scrollTo(0, 0); break; }
+      case 'go-admin': { requestAdminAccess(); break; }
+      case 'admin-pw-submit': { submitAdminPassword(); break; }
+      case 'admin-pw-close': { closeAdminModal(); break; }
+      case 'login-admin-link': { requestAdminAccess(); break; }
+      case 'login-submit': { doLogin(); break; }
+      case 'signup-submit': { doSignup(); break; }
+      case 'login-tab': { state.loginTab = btn.getAttribute('data-tab') === 'signup' ? 'signup' : 'login'; renderLogin(); break; }
+      case 'logout': { doLogout(); break; }
+      case 'week-nav': { navWeek(Number(btn.getAttribute('data-dir')) || 1); break; }
+      case 'week-jump-q': { jumpWeekQuarter(btn.getAttribute('data-qid')); break; }
       case 'admin-reset-state': {
         try { localStorage.removeItem('curri_state_v1'); } catch (err) { /* ignore */ }
         toast('입력 상태를 초기화했습니다. 입력 화면으로 돌아갑니다.', 2800);
@@ -5089,6 +5734,7 @@
       }
       case 'back': {
         if (state.view === 'weekly') { state.view = 'roadmap'; saveState(); rerender(false); window.scrollTo(0, 0); }
+        else if (state.view === 'admin' && !state.session) { state.view = 'login'; render(); window.scrollTo(0, 0); }
         else { state.view = 'input'; saveState(); rerender(false); window.scrollTo(0, 0); }
         break;
       }
@@ -5102,7 +5748,13 @@
         state.quarter = btn.getAttribute('data-value');
         const q = $quarterById(state.quarter);
         state.subperiod = q.subperiods[0].id; state.weekIdx = 0;
-        rerender(true); break;
+        saveState();
+        rerender(true);
+        if (btn.getAttribute('data-from') === 'year') {
+          const el = $('#drilldown');
+          if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        break;
       }
       case 'set-subperiod': {
         state.subperiod = btn.getAttribute('data-value'); state.weekIdx = 0;
@@ -5155,6 +5807,17 @@
 
   function onInput(e) {
     const el = e.target;
+    if (el && el.id === 'weekly-memo') {
+      const plan = buildWeekPlan();
+      const day = plan.days[state.day] || plan.days[0];
+      if (day) {
+        const store = loadMemoStore();
+        const k = memoKeyOf(plan, day);
+        if (el.value && el.value.trim()) store[k] = el.value.slice(0, 240); else delete store[k];
+        saveMemoStore(store);
+      }
+      return;
+    }
     if (!el || el.id !== 'admin-search') return;
     const q = String(el.value || '').trim().toLowerCase();
     const results = $('#admin-search-results');
@@ -5199,6 +5862,12 @@
   }
 
   function onKey(e) {
+    if (e.key === 'Enter') {
+      const tid = e.target && e.target.id;
+      if (tid === 'admin-pw-input') { e.preventDefault(); submitAdminPassword(); return; }
+      if (tid === 'login-id' || tid === 'login-pw') { e.preventDefault(); doLogin(); return; }
+      if (tid === 'signup-id' || tid === 'signup-pw' || tid === 'signup-pw2' || tid === 'signup-nick') { e.preventDefault(); doSignup(); return; }
+    }
     if (state.view === 'steps' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Home' || e.key === 'End')) {
       const t = e.target;
       const tag = t && t.tagName ? t.tagName : '';
@@ -5255,6 +5924,18 @@
     loadProgress();
     ensureValidDrill();
 
+    // v9 — 로그인 세션이 없으면 로그인/회원가입 화면을 먼저 띄운다
+    const sess = loadSession();
+    const users = loadUsers();
+    if (sess && sess.userId && users[sess.userId]) {
+      state.session = { userId: sess.userId, nickname: sess.nickname || users[sess.userId].nickname || '' };
+      if (state.view === 'login') state.view = 'input';
+    } else {
+      state.session = null;
+      state.view = 'login';
+      state.loginTab = 'login';
+    }
+
     document.addEventListener('click', onClick);
     document.addEventListener('change', onChange);
     document.addEventListener('input', onInput);
@@ -5274,7 +5955,7 @@
       });
     }
     // 테스트/디버그용
-    window.__curri = { state, computeAllocation, computeNaesinAlloc, buildWeekPlan, displayedDays, getProgress, platformsOf, platformsText, subjectTimeInfo, findChip, chipForGrade, goStep, teacherListFor, teacherRanking, selectedTeacherOf, teacherPlanFor, applyTeacherSelection, DB: () => DB };
+    window.__curri = { state, computeAllocation, computeNaesinAlloc, buildWeekPlan, displayedDays, getProgress, platformsOf, platformsText, subjectTimeInfo, findChip, chipForGrade, goStep, teacherListFor, teacherRanking, selectedTeacherOf, teacherPlanFor, applyTeacherSelection, annualScheduleFor, yearFlatWeeks, courseDayTextAt, shasum: sha256Hex, DB: () => DB };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
