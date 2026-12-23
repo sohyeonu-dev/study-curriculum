@@ -1487,3 +1487,126 @@ body.admin-mode .container { max-width: 1080px; padding-bottom: 60px; }
 
 /* 관리자 표: 좁은 화면에서는 표 영역 안에서 가로 스크롤 */
 .admin-table { min-width: 480px; }
+
+/* =========================================================
+   v8 — 과목 화면 카드 간소화(1~2줄 설명) · 선택 표시 · 총정리 진입 전환 · 책 덱
+   ========================================================= */
+
+/* --- v8 과목 카드: 핵심 설명 1~2줄 + 가벼운 메타 --- */
+.v7-tsec-title { display: flex; align-items: center; gap: 6px; }
+.v8-selpill { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; max-width: 58%; padding: 3px 8px; border-radius: 999px; background: var(--blue-weak); border: 1px solid #C7D8FF; color: var(--blue-dark); font-size: 11px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v8-selpill svg { width: 12px; height: 12px; flex: none; }
+.v8-selpill span { overflow: hidden; text-overflow: ellipsis; }
+
+.tcard-briefbox { display: flex; flex-direction: column; gap: 5px; padding: 11px 12px; border-radius: 14px; background: #F8FAFC; border: 1px solid var(--line-2); }
+.tcard-brief-s { font-size: 15px; font-weight: 800; line-height: 1.45; letter-spacing: -0.02em; color: #14275A; word-break: keep-all; }
+.tcard-brief-f { display: flex; align-items: flex-start; gap: 6px; font-size: 13px; font-weight: 600; line-height: 1.5; color: var(--text-2); word-break: keep-all; }
+.tcard-fit-tag { flex: none; margin-top: 1px; padding: 2px 7px; border-radius: 6px; background: var(--blue-weak); color: var(--blue-dark); font-size: 10.5px; font-weight: 800; letter-spacing: .02em; }
+.tcard-meta { display: flex; align-items: center; gap: 5px 8px; flex-wrap: wrap; font-size: 11.5px; font-weight: 700; color: var(--sub); min-width: 0; }
+.tcard-meta-chip { flex: none; padding: 3px 8px; border-radius: 999px; background: #F1F5F9; color: var(--text-2); font-weight: 800; white-space: nowrap; }
+.tcard-meta-repr { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tcard-brief .tcard-brief-s { font-size: 16px; }
+.v7-slide > .tcard.tcard-brief { overflow-y: auto; justify-content: flex-start; gap: 8px; }
+.v7-slide > .tcard.tcard-brief .tcard-brief-s { font-size: 16px; }
+.v7-slide > .tcard.tcard-brief .tcard-brief-f { font-size: 13.5px; }
+
+/* --- v8 총정리 진입 전환 (0.62s 커튼 + 확대·페이드) --- */
+@keyframes v8CurtainIn {
+  0% { transform: translateY(0); }
+  42% { transform: translateY(0); }
+  100% { transform: translateY(-102%); }
+}
+@keyframes v8SumIn {
+  0% { opacity: 0; transform: scale(.94) translateY(18px); }
+  55% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+.v8-curtain { position: fixed; inset: 0; z-index: 120; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #fff; background: radial-gradient(120% 95% at 50% 18%, #3B82F6 0%, #1D4ED8 46%, #172C6B 100%); box-shadow: 0 14px 40px rgba(15, 23, 42, .35); pointer-events: none; animation: v8CurtainIn .62s cubic-bezier(.72, .02, .28, 1) both; }
+.v8-curtain svg { width: 54px; height: 54px; opacity: .95; }
+.v8-curtain span { font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
+.v8-curtain small { font-size: 12px; font-weight: 600; opacity: .82; }
+.v8-sum-enter .v5-anim { animation: v8SumIn .62s cubic-bezier(.2, .75, .25, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .v8-curtain { display: none; }
+  .v8-sum-enter .v5-anim { animation: none; }
+}
+
+/* --- v8 총정리본: 과목×강좌 책 한 권씩 --- */
+.v8-summary { flex: 1; min-height: 0; overflow: hidden; padding: 8px 10px 2px; }
+.v8-summary .sum-lead { margin-top: 2px; font-size: 11px; }
+.v8-sumdeck { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 5px; }
+.v8-sumtrack { flex: 1; min-height: 0; border-radius: 18px; }
+.v8-slide { overflow-y: auto; }
+.v8-bookcard { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px 14px 12px; background: var(--card); border: 1px solid var(--line-2); border-radius: 18px; box-shadow: var(--shadow); text-align: center; }
+.v8-bookhead { align-self: stretch; display: flex; align-items: center; gap: 6px; text-align: left; }
+.v8-booksubj { font-size: 13.5px; font-weight: 800; letter-spacing: -.02em; color: var(--text); }
+.v8-booklocal { margin-left: auto; font-size: 11.5px; font-weight: 800; color: var(--blue-dark); background: var(--blue-weak); border-radius: 999px; padding: 3px 9px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.subj-mark.alloc { background: #475569; }
+.v8-coverwrap { flex: none; display: flex; justify-content: center; padding: 5px 0 3px; }
+.v8-cover { width: 186px; height: 252px; border-radius: 5px 16px 16px 5px; }
+.v8-cover::after { content: ""; position: absolute; right: 4px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: rgba(255, 255, 255, .35); pointer-events: none; }
+.v8-cover .v7-cover-fallback { padding: 14px 12px 11px 20px; }
+.v8-cover .v7-cover-kicker { font-size: 10px; }
+.v8-cover .v7-cover-title { font-size: 20px; line-height: 1.22; }
+.v8-cover .v7-cover-sub { font-size: 11.5px; }
+.v8-bookmeta { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; font-size: 11px; font-weight: 800; }
+.v8-bookmeta .v7-bookq { font-size: 11.5px; padding: 3px 8px; border-radius: 6px; }
+.v8-bookmeta .v7-bookstage { font-size: 11.5px; }
+.v8-bookname { font-size: 17px; font-weight: 800; line-height: 1.3; letter-spacing: -.025em; color: var(--text); word-break: keep-all; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.v8-bookstats { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 3px 7px; font-size: 11.5px; font-weight: 600; color: var(--sub); }
+.v8-bookstats .tcourse-badge { font-size: 11px; }
+.v8-bookblurb { font-size: 13px; line-height: 1.5; color: var(--text-2); word-break: keep-all; max-width: 330px; }
+.v8-trackslide { justify-content: flex-start; gap: 8px; }
+.v8-tracktitle { font-size: 20px; font-weight: 800; letter-spacing: -.03em; color: #14275A; word-break: keep-all; }
+.v8-trackslide .tcard-brief-s, .v8-trackslide .tcard-brief-f { text-align: left; }
+.v8-tracklist { align-self: stretch; text-align: left; padding: 10px 12px; border-radius: 12px; background: #F8FAFC; border: 1px solid var(--line-2); }
+.v8-tracklist-k { font-size: 11px; font-weight: 800; color: var(--sub); margin-bottom: 4px; }
+.v8-tracklist ol { display: flex; flex-direction: column; gap: 4px; }
+.v8-tracklist li { font-size: 12.5px; font-weight: 700; line-height: 1.45; color: var(--text); }
+
+.v8-jumps { flex: none; display: flex; align-items: center; gap: 4px; padding: 6px 1px 0; }
+.v8-jump { flex: 1; min-width: 0; height: 32px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font-size: 12px; font-weight: 800; color: var(--text-2); padding: 0 4px; white-space: nowrap; }
+.v8-jump.on { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: 0 2px 6px rgba(37, 99, 235, .22); }
+.v8-sumfoot { padding: 4px 0 0; gap: 10px; }
+.v8-sumfoot .v7-deckcount { font-size: 12.5px; }
+
+.v8-allocwrap { flex: 1 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; background: var(--card); border: 1px solid var(--line-2); border-radius: 18px; box-shadow: var(--shadow); overflow-y: auto; }
+.v8-allocwrap .sum-alloc.card { margin: 0; padding: 0; border: 0; box-shadow: none; background: transparent; }
+.v8-allocwrap .sum-alloc .bars { margin-top: 10px; gap: 8px; }
+.v8-allocfoot { font-size: 11.5px; line-height: 1.5; color: var(--text-2); }
+.v8-allocwrap .v5-sum-picked { margin-top: 0; font-size: 12px; padding: 7px 9px; }
+.v8-allocactions { display: flex; flex-direction: column; gap: 6px; margin-top: 0; }
+.v8-allocactions .btn { flex: none; min-height: 46px; padding: 10px 12px; font-size: 14px; border-radius: 13px; }
+.v8-allocwrap .ins-foot { margin-top: 0; font-size: 10px; }
+
+@media (max-width: 879px) {
+  .v8-summary { padding: 6px 10px 2px; }
+  .v8-summary .v5-sum-kicker { font-size: 11px; }
+  .v8-summary .sum-title { font-size: 17px; }
+  .v8-summary .sum-lead { font-size: 10.5px; }
+  .v8-cover { width: 168px; height: 228px; }
+  .v8-cover .v7-cover-title { font-size: 18px; }
+  .v8-bookname { font-size: 16px; }
+  .v8-jump { height: 30px; font-size: 11.5px; }
+  .v8-allocwrap .ins-foot { display: none; }
+  .v8-allocwrap .sum-alloc .alloc-total { font-size: 24px; }
+  .v8-allocwrap .sum-alloc .bars { gap: 6px; }
+  .v8-allocactions .btn { min-height: 42px; padding: 8px 10px; font-size: 13.5px; }
+}
+@media (min-width: 880px) {
+  .v8-summary { flex: none; min-height: 720px; padding: 10px 12px 8px; }
+  .v8-sumdeck { height: 640px; flex: none; }
+  .v8-bookcard { padding: 14px 18px 16px; gap: 8px; }
+  .v8-cover { width: 200px; height: 272px; }
+  .v8-cover .v7-cover-title { font-size: 22px; }
+  .v8-bookname { font-size: 19px; }
+  .v8-bookblurb { font-size: 14px; }
+  .v8-jump { height: 34px; font-size: 13px; }
+  .v8-allocactions { flex-direction: row; flex-wrap: wrap; }
+  .v8-allocactions .btn { flex: 1 1 30%; }
+}
+
+/* v8 카드 내부 정렬: 이름(상단) · 핵심 설명(가운데) · 선택 표시(하단) */
+.tcard-main { display: flex; flex-direction: column; gap: 8px; margin: auto 0; }
+.tcard-brief .tcard-pick { margin-top: 0; }
+.tcard-brief .tcard-brief-f { font-size: 13.5px; }
