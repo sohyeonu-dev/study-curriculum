@@ -1853,3 +1853,14 @@ button.v9-yp-q { border: 0; cursor: pointer; font-family: inherit; }
 button.wdb-back { border: 1px dashed var(--blue-line); cursor: pointer; font-family: inherit; }
 .v9-yp-date { display: inline-block; margin-top: 2px; font-weight: 800; color: var(--blue-dark); }
 .v9-yp-today { width: 100%; margin-top: 7px; min-height: 36px; font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 10px; }
+
+/* ===== v13 현강 라이브 · 독학 시리즈 카드 ===== */
+.qbadge.q-none { background: #94A3B8; }
+.tcard-meta-line { display: flex; align-items: flex-start; gap: 6px; font-size: 11.5px; font-weight: 600; line-height: 1.4; color: var(--text-2); word-break: keep-all; min-width: 0; }
+.tcard-meta-line > span:last-child { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
+.tcard-rec.live-ref { background: #64748B; font-size: 10.5px; padding: 3px 8px; }
+.tcard-rec.self-rev { background: #0F766E; font-size: 10.5px; padding: 3px 8px; }
+.tcard-rec.self-rev.off { background: #94A3B8; }
+.v13-pending-pill { align-self: stretch; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: #F1F5F9; color: #475569; font-size: 11px; }
+.v13-pending-pill b { font-size: 12px; color: #334155; }
+.v13-selfbook .v8-bookblurb { min-height: 0; }

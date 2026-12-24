@@ -119,7 +119,88 @@
     'mimac|정성태': 'assets/teachers/jeongseongtae.jpg',
     'mimac|정석준': 'assets/teachers/jeongseokjoon.jpg'
   };
-  function teacherPhotoOf(platform, instructor) { return TEACHER_PHOTOS[platform + '|' + instructor] || ''; }
+  function teacherPhotoOf(platform, instructor) {
+    const direct = TEACHER_PHOTOS[platform + '|' + instructor] || '';
+    if (direct) return direct;
+    if (platform === 'live') { const lp = liveKeyParts(instructor); const t = liveTeacherOf(lp.brandKey, lp.name); if (t && t.photo_local) return t.photo_local; }
+    return '';
+  }
+  /* ---------- v13 현강 라이브 · 독학 시리즈 접근 ---------- */
+  function livePc() { return DB.single_platform_curriculums.live || {}; }
+  function liveBrands() { return livePc().brands || {}; }
+  function liveBrandKeys() { return Object.keys(liveBrands()).sort((a, b) => ((liveBrands()[a].order || 90) - (liveBrands()[b].order || 90))); }
+  function liveKeyParts(rest) { const t = String(rest || ''); const i = t.indexOf('|'); return i < 0 ? { brandKey: '', name: t } : { brandKey: t.slice(0, i), name: t.slice(i + 1) }; }
+  function liveTeacherOf(brandKey, name) {
+    const b = liveBrands()[brandKey];
+    if (!b) return null;
+    const subs = b.subjects || {};
+    for (let i = 0; i < Object.keys(subs).length; i++) {
+      const sk = Object.keys(subs)[i];
+      const t = (subs[sk].instructors || []).find((x) => x.name === name);
+      if (t) return Object.assign({ brandKey: brandKey, brandName: b.short_name || b.name, brandShort: b.short_name || b.name, feeBadge: b.fee_badge || '', referenceOnly: !!b.reference_only, subjectKey: sk, livePhotoKey: brandKey + '|' + name }, t);
+    }
+    return null;
+  }
+  function liveTeachersFor(subj) {
+    const out = [];
+    liveBrandKeys().forEach((bk) => {
+      const b = liveBrands()[bk];
+      const sv = (b.subjects || {})[subj];
+      if (!sv) return;
+      (sv.instructors || []).forEach((t) => {
+        out.push(Object.assign({ brandKey: bk, brandName: b.short_name || b.name, brandShort: b.short_name || b.name, feeBadge: b.fee_badge || '', referenceOnly: !!b.reference_only, key: teacherKeyOf('live', bk + '|' + t.name) }, t));
+      });
+    });
+    return out;
+  }
+  function clipText(t, n) { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n - 1) + '…' : x; }
+  function selfPc() { return DB.single_platform_curriculums.self || {}; }
+  function selfSeriesList(subj) { return ((selfPc().series_by_subject || {})[subj]) || []; }
+  function selfSeriesByKey(id) {
+    const all = selfPc().series_by_subject || {};
+    const keys = Object.keys(all);
+    for (let i = 0; i < keys.length; i++) { const hit = (all[keys[i]] || []).find((x) => x.id === id); if (hit) return hit; }
+    return null;
+  }
+  function selfSeriesShort(s) { return (s && (s.short_name || s.series_name)) || ''; }
+  function selfRevisedLabel(s) {
+    if (s && s.is_2028_revised === true) return '2028 개정';
+    const raw = String((s && (s.revised_raw || s.is_2028_revised)) || '미확인');
+    if (/^예정/.test(raw)) return '2028 개정 예정';
+    if (/^미출간/.test(raw)) return '2028 개정 미출간';
+    return '2028 개정 미확인';
+  }
+  function selfRevisedOk(s) { return !!(s && (s.is_2028_revised === true || /^예정/.test(String(s.revised_raw || '')))); }
+  function selfSeriesGradeKeys(chip) { const band = (chip && chip.band) || 'mid'; return ({ top: ['1'], upper: ['2'], mid: ['34'], low: ['low'] })[band] || []; }
+  function selfSeriesFit(s, chip) {
+    if (chip && chip.band === 'unknown') return 1;
+    const keys = selfSeriesGradeKeys(chip); const tg = (s && s.target_grades) || [];
+    return keys.some((k) => tg.indexOf(k) >= 0) ? 2 : 0;
+  }
+  function sortedSelfSeries(subj, chip) {
+    return selfSeriesList(subj).map((x, i) => ({ x: x, i: i, fit: selfSeriesFit(x, chip) }))
+      .sort((a, b) => (b.fit - a.fit) || (a.i - b.i)).map((o) => o.x);
+  }
+  function priceText(min, max) {
+    if (min === null || min === undefined) return '정가 미공개';
+    const f = (n) => Number(n).toLocaleString('ko-KR') + '원';
+    return (max !== undefined && max !== null && max !== min) ? `정가 ${f(min)}~${f(max)}` : `정가 ${f(min)}`;
+  }
+  function selfReleaseText(se) {
+    const a = se.release_first, b = se.release_last;
+    if (!a && !b) return '발행일 미공개';
+    const cut = (x) => String(x).slice(0, 10).replace(/-/g, '.');
+    if (a && b && cut(a) !== cut(b)) return `발행 ${cut(a)}~${cut(b).slice(5)}`;
+    return `발행 ${cut(a || b)}`;
+  }
+  function selfQuarterCountText(se) {
+    const qc = se.quarter_counts || {};
+    const parts = Q_IDS.filter((q) => qc[q] > 0).map((q) => `${q} ${qc[q]}권`);
+    if (se.pending_count > 0) parts.push(`출간 시기 미공개 ${se.pending_count}권`);
+    return parts.join(' · ') || '권수 미공개';
+  }
+  function selfBookQuarter(b) { return /^Q[1-4]$/.test((b && b.quarter) || '') ? b.quarter : null; }
+  function liveCourseShort(c) { return (c && (c.short || c.name)) || ''; }
   function courseTotalLabel(c) { return (c && (c.planned || !(Number(c.lectures_total) > 0))) ? '강수 미공개' : `총 ${c.lectures_total}강`; }
   function courseTotalShort(c) { return (c && (c.planned || !(Number(c.lectures_total) > 0))) ? '미공개' : `${c.lectures_total}강`; }
   function courseAvgLabel(c) {
@@ -181,7 +262,7 @@
       top: '통합사회 1등급은 기출·모의 유지. 자료 해석은 계속 돌립니다.',
       upper: '2등급은 개념 구조화 + 기출. 통합과학에 밀려서 방치하지 마세요.',
       mid: '3~4등급은 개념 강좌 1회독 + 기출어람. 통합사회·통합과학 둘 다 잡습니다.',
-      low: '5등급 이하는 완자·개념 강좌로 도식화부터. 암기만 하면 자료 해석에서 터집니다.'
+      low: '5등급 이하는 EBS 수능개념·개념 강좌로 도식화부터. 암기만 하면 자료 해석에서 터집니다.'
     },
     science: {
       top: '통합과학 1등급은 기출·모의 유지. 역학·중화반응 퍼즐도 꾸준히.',
@@ -218,7 +299,7 @@
       top: '통합사회 1등급은 기출·모의 유지. 자료 해석은 계속 돌립니다.',
       upper: '2등급은 개념 구조화 + 기출. 통합과학에 밀려서 방치하지 마세요.',
       mid: '3~4등급은 개념 강좌 1회독 + 최여름 BLZA SUMMER 2 기출편. 통합사회·통합과학 둘 다 잡습니다.',
-      low: '5등급 이하는 완자·개념 강좌로 도식화부터. 암기만 하면 자료 해석에서 터집니다.'
+      low: '5등급 이하는 EBS 수능개념·개념 강좌로 도식화부터. 암기만 하면 자료 해석에서 터집니다.'
     },
     science: {
       top: '통합과학 1등급은 기출·모의 유지. 역학·중화반응 퍼즐도 꾸준히.',
@@ -250,7 +331,7 @@
       top: '통합사회 1등급은 기출·모의 유지. 자료 해석은 계속 돌립니다.',
       upper: '2등급은 개념 구조화 + 기출. 통합과학에 밀려서 방치하지 마세요.',
       mid: '3~4등급은 개념 강좌 1회독 + 기출. 통합사회·통합과학 둘 다 잡습니다.',
-      low: '5등급 이하는 완자·개념 강좌로 도식화부터. 암기만 하면 자료 해석에서 터집니다.'
+      low: '5등급 이하는 EBS 수능개념·개념 강좌로 도식화부터. 암기만 하면 자료 해석에서 터집니다.'
     },
     science: {
       top: '통합과학 1등급은 기출·모의 유지. 역학·중화반응 퍼즐도 꾸준히.',
@@ -426,12 +507,12 @@
         mimac: {
           headline: '약점 단원만 알파테크닉으로 보완하고 Ace Of Base·기출 마그마로 갑니다. 전체 개념 강의를 다시 듣는 건 시간 낭비입니다.',
           path: ['약점 단원만 알파테크닉 보완', 'Ace Of Base·기출 마그마', '기출 4점 조건 해석 체화 + 실모 주 1회'],
-          books: ['2028 Ace Of Base', '2028 기출 마그마', '2028 알파테크닉', '마더텅·자이스토리 기출 4점']
+          books: ['2028 Ace Of Base', '2028 기출 마그마', '2028 알파테크닉', '마더텅 기출 4점']
         },
         generic: {
           headline: '약점 단원만 기본 개념 강좌로 보완하고 실전 개념·기출로 갑니다. 전체 개념 강의를 다시 듣는 건 시간 낭비입니다.',
           path: ['약점 단원만 기본 개념 보완', '실전 개념·기출 4점', '기출 4점 조건 해석 체화 + 실모 주 1회'],
-          books: ['실전 개념 강좌', '기출 4점 문제집', '마더텅·자이스토리 기출 4점']
+          books: ['실전 개념 강좌', '기출 4점 문제집', '마더텅 기출 4점']
         }
       },
       '23': {
@@ -439,14 +520,14 @@
           headline: '2~3등급은 알파테크닉·Ace Of Base 직행이 가능합니다. 단 기초 개념이 비면 이미지 세젤쉬·쎈부터 다시 잡으세요.',
           sub: '준킬러(4점) 정복·시간 안배·조건 해석에서 갈리는 구간입니다. 2등급대는 알파테크닉·Ace Of Base로 바로 진입해도 되지만, 기출 4점을 조건 해석까지 못 했다면 실전 개념이 먼저입니다.',
           path: ['기출 4점 조건 해석 훈련', '알파테크닉·Ace Of Base + 기출 마그마 4점', '실모 주 1회'],
-          books: ['2028 알파테크닉', '2028 Ace Of Base', '2028 기출 마그마', '마더텅·자이스토리 기출 4점'],
+          books: ['2028 알파테크닉', '2028 Ace Of Base', '2028 기출 마그마', '마더텅 기출 4점'],
           platform_hint: { mimac: '한석원 알파테크닉 → 기출분석 또는 정병호 Ace Of Base → 기출 마그마. 기초 개념은 이미지 세젤쉬·미친개념.' }
         },
         generic: {
           headline: '2~3등급은 실전 개념 직행이 가능합니다. 단 기초 개념이 비면 기본 개념 강좌·쎈부터 다시 잡으세요.',
           sub: '준킬러(4점) 정복·시간 안배·조건 해석에서 갈리는 구간입니다. 2등급대는 실전 개념으로 바로 진입해도 되지만, 기출 4점을 조건 해석까지 못 했다면 실전 개념이 먼저입니다.',
           path: ['기출 4점 조건 해석 훈련', '실전 개념 + 기출 4점', '실모 주 1회'],
-          books: ['실전 개념 강좌', '기출 4점 문제집', '마더텅·자이스토리 기출 4점']
+          books: ['실전 개념 강좌', '기출 4점 문제집', '마더텅 기출 4점']
         }
       },
       '45': {
@@ -454,7 +535,7 @@
           headline: '알파테크닉부터 바로 가지 마세요. 이미지 세젤쉬·미친개념·쎈 → 기출 마그마 → 실전 순으로 갑니다.',
           sub: '개념은 알지만 기출 체화·문제 적용이 부족한 상태입니다. 이미지 세젤쉬·미친개념을 건너뛰고 알파테크닉부터 가다가 무너지는 경우가 많습니다.',
           path: ['이미지 세젤쉬·미친개념 + 쎈', '기출 마그마', '알파테크닉·Ace Of Base 병행'],
-          books: ['2028 세젤쉬·미친개념', '쎈(또는 개념원리 RPM)', '2028 기출 마그마', '마더텅·자이스토리 기출'],
+          books: ['2028 세젤쉬·미친개념', '쎈(또는 개념원리 RPM)', '2028 기출 마그마', '마더텅 기출'],
           watch: ['세젤쉬·미친개념 수준 안 되고 알파테크닉', '기출 1회독 후 방치', '오답노트만 예쁘게 쓰기', '계산 실수 패턴 확인 안 함'],
           platform_hint: { mimac: '이미지 세젤쉬 → 미친개념 + 쎈 → 한석원 알파테크닉·정병호 Ace Of Base → 기출 마그마.' }
         },
@@ -462,7 +543,7 @@
           headline: '실전 개념부터 바로 가지 마세요. 기본 개념 강좌·쎈 → 기출 step1 → 실전 개념 순으로 갑니다.',
           sub: '개념은 알지만 기출 체화·문제 적용이 부족한 상태입니다. 기본 개념을 건너뛰고 실전 개념부터 가다가 무너지는 경우가 많습니다.',
           path: ['기본 개념 강좌 + 쎈', '기출 step1', '실전 개념 병행'],
-          books: ['기본 개념 강좌', '쎈(또는 개념원리 RPM)', '기출 문제집', '마더텅·자이스토리 기출'],
+          books: ['기본 개념 강좌', '쎈(또는 개념원리 RPM)', '기출 문제집', '마더텅 기출'],
           watch: ['기본 개념 수준 안 되고 실전 개념', '기출 1회독 후 방치', '오답노트만 예쁘게 쓰기', '계산 실수 패턴 확인 안 함']
         }
       },
@@ -708,7 +789,7 @@
         '기출·예시문항 10문항 + 오답',
         '자료 해석 훈련 — 도표·그래프 1세트',
         '기출 2회차 + 오답 선지 분석',
-        '단원 복습 — 완자 통합사회 1·2 해당 단원',
+        '단원 복습 — EBS 수능개념 통합사회 해당 단원',
         '실모 1회차 + 오답 분석'
       ],
       Q2: [
@@ -716,14 +797,14 @@
         '기출·예시문항 10문항 + 오답',
         '자료 해석 훈련 — 도표·그래프 1세트',
         '기출 2회차 + 오답 선지 분석',
-        '단원 복습 — 완자 통합사회 1·2 해당 단원'
+        '단원 복습 — EBS 수능개념 통합사회 해당 단원'
       ],
       Q3: [
         '기출·N제 — 10문항 + 오답',
         '오답 — 자료 해석·선지 근거 정리',
         '약점 단원 개념 복습 + 문제 1세트',
         '실모 1회차 (6평·9평 대비) + 오답',
-        '단원 총정리 — 완자 통합사회 1·2'
+        '단원 총정리 — EBS 수능개념 통합사회'
       ],
       Q4: [
         '실모 1회차 (수능 시간표) + 오답',
@@ -739,7 +820,7 @@
         '기출·예시문항 10문항 + 오답',
         '자료 해석 훈련 — 그래프·실험 1세트',
         '기출 2회차 + 오답 선지 분석',
-        '단원 복습 — 완자 통합과학 1·2 해당 단원',
+        '단원 복습 — EBS 수능개념 통합과학 해당 단원',
         '실모 1회차 + 오답 분석'
       ],
       Q2: [
@@ -747,7 +828,7 @@
         '기출·예시문항 10문항 + 오답',
         '자료 해석 훈련 — 그래프·실험 1세트',
         '기출 2회차 + 오답 선지 분석',
-        '단원 복습 — 완자 통합과학 1·2 해당 단원'
+        '단원 복습 — EBS 수능개념 통합과학 해당 단원'
       ],
       Q3: [
         '기출·N제 — 10문항 + 오답',
@@ -1104,18 +1185,36 @@
       </div>`;
     }
     if (now.kind === 'live') {
+      const selL = selectedTeacherOf(subj);
+      const cq = courseWeekContext().q.id;
+      let nm = `현강 라이브 ${now.slot}회차 · 주 1회 수업`;
+      let basisL = `하루 ${fmt1(now.hours)}h 기준`;
+      if (selL && selL.kind === 'live') {
+        const cur = (selL.courses || []).find((c) => c.quarter === cq) || null;
+        nm = `${selL.brandName} · ${selL.instructor}${cur ? ' — ' + (cur.short || cur.name) : ''}`;
+        if (cur) basisL = `${cur.recommended_period || ''} · 하루 ${fmt1(now.hours)}h`;
+      }
       return `<div class="kor-row" data-testid="kor-live-${esc(platform)}">
         <span class="kor-badge units">회차</span>
-        <span class="kor-name">현강 라이브 ${now.slot}회차 · 주 1회 수업</span>
+        <span class="kor-name">${esc(nm)}</span>
         <span class="kor-pace">1주 1회차 + 복습·과제</span>
-        <span class="kor-basis">하루 ${fmt1(now.hours)}h 기준</span>
+        <span class="kor-basis">${esc(basisL)}</span>
       </div>`;
+    }
+    const selS = selectedTeacherOf(subj);
+    let selfName = SELF_UNIT[subj].label;
+    let selfBasis = `${SELF_UNIT[subj].one}${rotTag} · 하루 ${fmt1(now.hours)}h`;
+    if (selS && selS.kind === 'self') {
+      const cq = courseWeekContext().q.id;
+      const qb = (selS.series.books || []).filter((b) => b.quarter === cq);
+      selfName = `${selfSeriesShort(selS.series)} · ${qb.length ? qb.map((b) => b.short || b.title).slice(0, 2).join(' / ') : '출간 시기 미공개 교재 제외'}`;
+      selfBasis = `${selS.series.publisher || ''} · ${selfRevisedLabel(selS.series)} · 하루 ${fmt1(now.hours)}h`;
     }
     return `<div class="kor-row" data-testid="kor-self-${esc(platform)}">
       <span class="kor-badge units">${esc(SELF_UNIT[subj].unit)}</span>
-      <span class="kor-name">${esc(SELF_UNIT[subj].label)}</span>
+      <span class="kor-name">${esc(selfName)}</span>
       <span class="kor-pace">1주 ${now.weekly}${esc(SELF_UNIT[subj].unit)} (하루 ${now.perDay}개)</span>
-      <span class="kor-basis">${esc(SELF_UNIT[subj].one)}${esc(rotTag)} · 하루 ${fmt1(now.hours)}h</span>
+      <span class="kor-basis">${esc(selfBasis)}</span>
     </div>`;
   }
 
@@ -1134,6 +1233,22 @@
     const rotDays = (subj === 'social' || subj === 'science') ? inquiryRotationDays(subj, phaseKey) : null;
     if (platform === 'self') {
       const per = Math.max(1, Math.round(h / 0.75));
+      const unitS = SELF_UNIT[subj].unit;
+      const selS = selectedTeacherOf(subj);
+      if (selS && selS.kind === 'self') {
+        const se = selS.series;
+        const qbooks = (se.books || []).filter((b) => b.quarter === qid);
+        if (qbooks.length) {
+          const bb = qbooks[dayIdx % qbooks.length];
+          const bshort = bb.short || bb.title;
+          const cycS = subj === 'korean' ? [bshort + ` 지문 ${per}개 + 오답`, 'EBS 수능특강 문학 1세트 + 오답', '주간 오답 정리 + 지문 다시 보기']
+            : subj === 'math' ? [bshort + ` 문제 ${per}세트 + 오답`, '기출 4점 10문항 + 오답', '오답 회독 — 조건 해석·계산 실수 점검']
+            : subj === 'english' ? [bshort + ` 지문 ${per}개 + 오답`, '단어 20분 + 어휘 테스트', '주간 오답 정리 + 지문 다시 보기']
+            : [bshort + ` 단원 1개 정리 + 문제 ${per}세트`, '기출·예시문항 10문항 + 오답', '주간 오답 정리 + 단원 복습'];
+          return `[독학] ${selfSeriesShort(se)} ${cycS[(dayIdx + localSlot1) % cycS.length]} · 1${unitS} 45분 가정`;
+        }
+        return `[독학] ${selfSeriesShort(se)} — 이 분기 출간 시기 미공개 교재 제외 · 기출·EBS 병행 (하루 ${per}${unitS})`;
+      }
       const pb = selfCourseBand(subj);
       const books = (pb && (pb.textbooks || pb.track)) || ['기출 교재'];
       const unit = SELF_UNIT[subj].unit;
@@ -1178,6 +1293,12 @@
         '기출 오답 + 주간 정리',
         '실모 1회차 (수능 시간표) + 오답'
       ];
+      const selL = selectedTeacherOf(subj);
+      if (selL && selL.kind === 'live') {
+        const cur = (selL.courses || []).find((c) => c.quarter === qid) || null;
+        const head = `${selL.brandName} ${selL.instructor}${cur ? ' — ' + (cur.short || cur.name) : ''}`;
+        return `[현강 라이브] ${head} · ${cyc[dayIdx % cyc.length]}`;
+      }
       return `[현강 라이브] ${cyc[dayIdx % cyc.length]}`;
     }
     const sim = simulateCourseYear(subj, platform);
@@ -1223,11 +1344,24 @@
     const tagHTML = tag ? `<span class="hb-kor-tag">${esc(tag)}</span> ` : '';
     const rotDays = (subj === 'social' || subj === 'science') ? inquiryRotationDays(subj, phaseKey) : null;
     const rotText = rotDays ? ` · 격일 ${rotDays.join('·')}` : '';
-    if (platform === 'live') return `<span class="hb-kor" data-testid="hb-${subj}-${qid}">${tagHTML}<b>현강 라이브 ${localSlot}회차</b> · 주 1회 + 복습·과제 <span class="hb-kor-sub">하루 ${fmt1(h)}h</span></span>`;
+    if (platform === 'live') {
+      const selL = selectedTeacherOf(subj);
+      if (selL && selL.kind === 'live') {
+        const cur = (selL.courses || []).find((c) => c.quarter === qid) || null;
+        return `<span class="hb-kor" data-testid="hb-${subj}-${qid}">${tagHTML}<b>${esc(selL.brandName)} ${esc(selL.instructor)}</b> ${cur ? esc(cur.short || cur.name) + ' · ' + esc(cur.recommended_period || '') : '연간 커리큘럼'} <span class="hb-kor-sub">하루 ${fmt1(h)}h</span></span>`;
+      }
+      return `<span class="hb-kor" data-testid="hb-${subj}-${qid}">${tagHTML}<b>현강 라이브 ${localSlot}회차</b> · 주 1회 + 복습·과제 <span class="hb-kor-sub">하루 ${fmt1(h)}h</span></span>`;
+    }
     if (platform === 'self') {
       const per = Math.max(1, Math.round(h / 0.75));
       const days = courseDaysForQuarter(subj, qid).length || 5;
       const unit = SELF_UNIT[subj].unit;
+      const selS = selectedTeacherOf(subj);
+      if (selS && selS.kind === 'self') {
+        const qb = (selS.series.books || []).filter((b) => b.quarter === qid);
+        const names = qb.map((b) => b.short || b.title);
+        return `<span class="hb-kor" data-testid="hb-${subj}-${qid}">${tagHTML}<b>${esc(selfSeriesShort(selS.series))}</b> ${esc(clipText(names.join(' / ') || '출간 시기 미공개 교재 제외', 44))} <span class="hb-kor-sub">1${esc(unit)} 45분 가정 · 하루 ${fmt1(h)}h</span></span>`;
+      }
       return `<span class="hb-kor" data-testid="hb-${subj}-${qid}">${tagHTML}<b>교재·기출 ${unit} 1주 ${per * days}${unit}</b> (하루 ${per}개) <span class="hb-kor-sub">1${unit} 45분 가정 · 하루 ${fmt1(h)}h</span></span>`;
     }
     const off = quarterOffsets()[qid].offset;
@@ -1261,7 +1395,7 @@
     const rotTag = now.rotDays && now.rotDays.length ? ` · 격일 주 3일(${now.rotDays.join('·')})` : '';
     let text = '', main = '', chips = [];
     const selT = selectedTeacherOf(subj);
-    const pickName = selT ? (selT.kind === 'teacher' ? selT.instructor : (selT.kind === 'self' ? '독학 교재 트랙' : selT.instructor)) : '';
+    const pickName = selT ? (selT.kind === 'teacher' ? selT.instructor : (selT.kind === 'self' ? selfSeriesShort(selT.series) : selT.instructor)) : '';
     if (now.kind === 'course') {
       const real = now.items.filter((it) => !it.planned);
       const pl = now.items.filter((it) => it.planned);
@@ -1279,12 +1413,24 @@
       text = `${label} · 하루 ${fmt1(now.hours)}h${rotTag}`;
       main = label; chips = [`하루 ${fmt1(now.hours)}h`];
     } else if (now.kind === 'live') {
-      text = `현강 라이브 ${ctx.localSlot1}회차 · 주 1회 수업 + 복습·과제 · 하루 ${fmt1(now.hours)}h`;
-      main = `현강 라이브 ${ctx.localSlot1}회차`; chips = ['주 1회 수업', `하루 ${fmt1(now.hours)}h`];
+      if (selT && selT.kind === 'live') {
+        const cur = (selT.courses || []).find((c) => c.quarter === ctx.q.id) || null;
+        text = `${selT.brandName} ${selT.instructor}${cur ? ' — ' + (cur.short || cur.name) + ' (' + (cur.recommended_period || '') + ')' : ' · 연간 커리큘럼'} · 주 1회 + 복습·과제 · 하루 ${fmt1(now.hours)}h`;
+        main = `${selT.brandName}${cur ? ' · ' + (cur.short || cur.name) : ' · 연간 커리큘럼'}`; chips = ['주 1회 수업', `하루 ${fmt1(now.hours)}h`];
+      } else {
+        text = `현강 라이브 ${ctx.localSlot1}회차 · 주 1회 수업 + 복습·과제 · 하루 ${fmt1(now.hours)}h`;
+        main = `현강 라이브 ${ctx.localSlot1}회차`; chips = ['주 1회 수업', `하루 ${fmt1(now.hours)}h`];
+      }
     } else {
       const unit = SELF_UNIT[subj].unit;
-      text = `교재·기출 ${unit} ${now.perDay}개/일 · 1주 ${now.weekly}${unit} (1${unit} 45분 가정) · 하루 ${fmt1(now.hours)}h${rotTag}`;
-      main = `교재·기출 ${unit} 1주 ${now.weekly}${unit}`; chips = [`하루 ${now.perDay}개`, `하루 ${fmt1(now.hours)}h`];
+      if (selT && selT.kind === 'self') {
+        const qb = (selT.series.books || []).filter((b) => b.quarter === ctx.q.id);
+        text = `${selfSeriesShort(selT.series)} — ${qb.length ? qb.map((b) => b.short || b.title).slice(0, 2).join(' / ') : '출간 시기 미공개 교재 제외'} · 1주 ${now.weekly}${unit} · 하루 ${fmt1(now.hours)}h${rotTag}`;
+        main = `1주 ${now.weekly}${unit}${qb.length ? ' · ' + clipText(qb.map((b) => b.short || b.title)[0], 18) : ''}`; chips = [`하루 ${now.perDay}개`, `하루 ${fmt1(now.hours)}h`];
+      } else {
+        text = `교재·기출 ${unit} ${now.perDay}개/일 · 1주 ${now.weekly}${unit} (1${unit} 45분 가정) · 하루 ${fmt1(now.hours)}h${rotTag}`;
+        main = `교재·기출 ${unit} 1주 ${now.weekly}${unit}`; chips = [`하루 ${now.perDay}개`, `하루 ${fmt1(now.hours)}h`];
+      }
     }
     if (ctx.dbl) {
       if (platform === 'live') { text += ` · 2회전: 현강 ${ctx.localSlot2}회차`; chips.push('2회전'); }
@@ -1307,7 +1453,7 @@
     const now = courseNow(subj, p);
     if (!now) return '';
     const sel = selectedTeacherOf(subj);
-    const pick = sel ? (sel.kind === 'teacher' ? `[선택 ${sel.instructor}] ` : `[선택 ${sel.kind === 'live' ? sel.instructor : '독학 교재 트랙'}] `) : '';
+    const pick = sel ? (sel.kind === 'teacher' ? `[선택 ${sel.instructor}] ` : (sel.kind === 'self' ? `[선택 ${selfSeriesShort(sel.series)}] ` : `[선택 ${sel.instructor}] `)) : '';
     const rotTag = now.rotDays && now.rotDays.length ? ` · 격일(${now.rotDays.join('·')})` : '';
     if (now.kind === 'course') {
       const it = now.items[0];
@@ -1320,8 +1466,18 @@
       if (now.style === 'units' || isWeak) return `${pick}[${KOR_TAG[p]}] ${isWeak ? '기출·실모 회차 + 약점 보강' : '인강 스킵 — 기출·EBS·실모 회차'} · 하루 ${fmt1(now.hours)}h`;
       return `${pick}[${KOR_TAG[p]}] 기출·복습 병행 · 하루 ${fmt1(now.hours)}h`;
     }
-    if (now.kind === 'live') return `${pick}[현강 라이브] ${now.slot}회차 · 주 1회 수업 · 하루 ${fmt1(now.hours)}h`;
+    if (now.kind === 'live') {
+      if (sel && sel.kind === 'live') {
+        const cur = (sel.courses || []).find((c) => c.quarter === state.quarter) || null;
+        return `${pick}[현강 라이브 ${sel.brandName}] ${cur ? (cur.short || cur.name) + ' (' + (cur.recommended_period || '') + ')' : '연간 커리큘럼'} · 하루 ${fmt1(now.hours)}h`;
+      }
+      return `${pick}[현강 라이브] ${now.slot}회차 · 주 1회 수업 · 하루 ${fmt1(now.hours)}h`;
+    }
     const unit = SELF_UNIT[subj].unit;
+    if (sel && sel.kind === 'self') {
+      const qb = (sel.series.books || []).filter((b) => b.quarter === state.quarter);
+      return `${pick}[독학] ${qb.length ? clipText(qb.map((b) => b.short || b.title).slice(0, 2).join(' / '), 30) + ' · ' : ''}1주 ${now.weekly}${unit} · 하루 ${fmt1(now.hours)}h`;
+    }
     return `${pick}[독학] ${unit} ${now.perDay}개/일 · 1주 ${now.weekly}${unit} · 하루 ${fmt1(now.hours)}h`;
   }
   function courseBandPlanHTML(subj, platform, band) {
@@ -1676,8 +1832,16 @@
       if (!t) return null;
       return { key: raw, platform: p.platform, instructor: p.instructor, kind: 'teacher', courses: t.courses };
     }
-    if (p.platform === 'live' || p.platform === 'self') {
-      return { key: raw, platform: p.platform, instructor: p.instructor, kind: p.platform };
+    if (p.platform === 'live') {
+      const lp = liveKeyParts(p.instructor);
+      const t = liveTeacherOf(lp.brandKey, lp.name);
+      if (!t) return null;
+      return { key: raw, platform: 'live', instructor: lp.name, brandKey: lp.brandKey, brandName: t.brandName, brandShort: t.brandShort, kind: 'live', liveTeacher: t, courses: t.courses || [] };
+    }
+    if (p.platform === 'self') {
+      const se = selfSeriesByKey(p.instructor);
+      if (!se) return null;
+      return { key: raw, platform: 'self', instructor: se.series_name, series: se, kind: 'self' };
     }
     return null;
   }
@@ -2087,8 +2251,8 @@
   }
 
   /* ---------- 선생님 · 트랙 카드(전체 클릭 선택 · v9: 사진 + 공식 강좌 미니 리스트) ---------- */
-  function teacherProfileHTML(platform, instructor, subj, tid) {
-    const url = teacherPhotoOf(platform, instructor);
+  function teacherProfileHTML(platform, instructor, subj, tid, photoKey) {
+    const url = teacherPhotoOf(platform, photoKey || instructor);
     const color = SUBJ_COLOR[subj] || '#2563EB';
     const initials = String(instructor || 'T').replace(/[^가-힣A-Za-z0-9]/g, '').slice(0, 2) || 'T';
     const monoHidden = url ? ' style="display:none"' : '';
@@ -2167,46 +2331,71 @@
     return out;
   }
 
+  function liveCardRowsHTML(t, subj, i) {
+    const courses = (t.courses || []).slice();
+    const byQ = { Q1: [], Q2: [], Q3: [], Q4: [] };
+    let miss = 0;
+    courses.forEach((c) => { if (/^Q[1-4]$/.test(c.quarter || '')) byQ[c.quarter].push(c); else miss++; });
+    const shown = []; const used = {};
+    Q_IDS.forEach((q) => { if (byQ[q].length) { const c = byQ[q][0]; shown.push(c); used[c.name + '|' + c.quarter] = 1; } });
+    let fi = 0;
+    while (shown.length < 5 && fi < courses.length) { const c = courses[fi++]; const k = c.name + '|' + c.quarter; if (!used[k]) { shown.push(c); used[k] = 1; } }
+    const orderOf = (c) => (/^Q[1-4]$/.test(c.quarter || '') ? Q_IDS.indexOf(c.quarter) : 9);
+    shown.sort((a, b) => orderOf(a) - orderOf(b));
+    const rows = shown.map((c, k) => {
+      const q = /^Q[1-4]$/.test(c.quarter || '') ? c.quarter : null;
+      const per = q ? clipText(c.recommended_period || '', 22) : '개강 시기 미공개';
+      return `<li class="tcl-row" data-q="${q || 'none'}" data-testid="tcl-${subj}-live-${i}-${k}"><span class="qbadge ${q ? 'q-' + q.toLowerCase() : 'q-none'}">${q || '개강 시기 미공개'}</span><span class="tcl-name">${esc(c.short || c.name)}</span><span class="tcl-meta">${esc(per)}</span></li>`;
+    }).join('');
+    const more = courses.length > shown.length ? `<div class="tcl-more" data-testid="tcl-more-${subj}-live-${i}">+${courses.length - shown.length}개 총정리에서 보기</div>` : '';
+    return `<div class="tcard-courselist" data-testid="teacher-courses-${subj}-live-${i}">
+      <div class="tcl-head"><span>LIVE 강좌 ${courses.length}개${miss ? ` · 시기 미공개 ${miss}개` : ''}</span><span class="tcl-flow">Q1 → Q2 → Q3 → Q4</span></div>
+      <ul class="tcl-list">${rows}</ul>${more}
+    </div>`;
+  }
+
   function v5LiveCards(subj, chip) {
     const out = { notes: [], cards: [] };
-    const pc = DB.single_platform_curriculums.live;
+    const pc = livePc();
     const lb = (pc.live_by_subject_band || {})[chip.band] || (pc.live_by_subject_band || {}).mid || {};
-    const lines = liveSubjectLines(subj);
     const recText = (lb.recommended || []).join(' ');
-    const keys = Object.keys(pc.providers || {});
-    const keyWord = { russel_live: '러셀', daeinra: '대성인라이브', sidae_live: '시대인재', offline_hakwon: '강남대성' };
     const sel = selectedTeacherOf(subj);
     out.notes.push(`<div class="v5-tnote" data-testid="v5-live-band-${subj}"><b>현강 라이브</b> — ${esc(lb.why || '')}</div>`);
-    if (/비추천/.test(recText)) out.notes.push(`<div class="v5-tnote">지금 진단(${esc(chip.label)})은 라이브 비추천 — 인강 패스·교재 중심이 1순위입니다. 그래도 라이브를 고른다면 아래 트랙 중 하나를 고르세요.</div>`);
-    lines.forEach((l, i) => {
-      const provKey = keys.find((k) => pc.providers[k].name === l.name) || '';
-      const key = teacherKeyOf('live', l.name);
+    if (/비추천/.test(recText)) out.notes.push(`<div class="v5-tnote">지금 진단(${esc(chip.label)})은 라이브 비추천 — 인강 패스·교재 중심이 1순위입니다. 그래도 라이브를 고른다면 아래 강사 중 한 명을 고르세요.</div>`);
+    const teachers = liveTeachersFor(subj);
+    if (!teachers.length) { out.notes.push('<div class="v5-tnote">이 과목에 등록된 현강 라이브 강사가 없습니다.</div>'); return out; }
+    const keywords = { russel_live: '러셀', sdij_live: '시대인재', dugak_live: '두각', daesung_live: '대성인라이브' };
+    const recBrandKey = Object.keys(keywords).find((k) => recText.indexOf(keywords[k]) >= 0) || '';
+    const seenBrand = {};
+    teachers.forEach((t, i) => {
+      const key = t.key;
       const on = !!(sel && sel.key === key);
-      const isRec = provKey && recText.indexOf(keyWord[provKey] || '\u0000') >= 0;
-      const names = l.names || [];
-      const rows = names.slice(0, 4).map((n, k) => `<li class="tcl-row"><span class="qbadge q-all">1년</span><span class="tcl-name">${esc(n)}</span><span class="tcl-meta">현강</span></li>`).join('');
-      out.cards.push(`<article class="tcard tcard-brief tcard-photo pickable ${on ? 'is-selected' : ''}" role="button" tabindex="0" aria-pressed="${on}" data-action="pick-teacher" data-subj="${subj}" data-key="${esc(key)}" data-idx="${i}" data-testid="teacher-card-${subj}-live-${i}">
+      const tid = `${subj}-live-${i}`;
+      const isRef = !!t.referenceOnly;
+      const isRec = !isRef && t.brandKey === recBrandKey && !seenBrand[t.brandKey];
+      seenBrand[t.brandKey] = true;
+      const briefS = clipText(t.brief_style || '', 74);
+      const sched = clipText(t.schedule_note || '', 46);
+      const fee = clipText(t.fee_note || t.feeBadge || '', 46);
+      out.cards.push(`<article class="tcard tcard-brief tcard-photo live-card pickable ${on ? 'is-selected' : ''}" role="button" tabindex="0" aria-pressed="${on}" data-action="pick-teacher" data-subj="${subj}" data-key="${esc(key)}" data-idx="${i}" data-instructor="${esc(t.name)}" data-brand="${esc(t.brandKey)}" data-testid="teacher-card-${subj}-live-${i}">
         <div class="tcard-head">
           <div class="tcard-who">
-            <h3 class="tcard-name tcard-name-sm">${esc(l.name)}</h3>
-            <span class="iplat-badge p-live">현강 라이브</span>
-            ${isRec ? '<span class="tcard-rec">1순위 추천</span>' : ''}
+            <h3 class="tcard-name tcard-name-sm">${esc(t.name)}</h3>
+            <span class="iplat-badge p-live live-brand-badge">${esc(t.brandName)}</span>
+            ${isRef ? `<span class="tcard-rec live-ref" data-testid="live-ref-${subj}-${i}">2027 시즌 참고 · 2028 미공개</span>` : (isRec ? `<span class="tcard-rec" data-testid="rec-${subj}-live-${i}">추천 브랜드</span>` : '')}
           </div>
-          ${on ? `<span class="tcard-mark">${I.check}<span>선택됨</span></span>` : ''}
+          ${on ? `<span class="tcard-mark" data-testid="selected-mark-${subj}-live-${i}">${I.check}<span>선택됨</span></span>` : ''}
         </div>
         <div class="tcard-main">
           <div class="tcard-hero">
-            <div class="tprofile" style="--tc:${SUBJ_COLOR[subj] || '#F59E0B'}"><span class="tprofile-mono"><b>${esc(SUBJ_MARK[subj])}·현</b></span></div>
+            ${teacherProfileHTML('live', t.name, subj, tid, t.brandKey + '|' + t.name)}
             <div class="tcard-herotext">
-              <p class="tcard-brief-s">실시간 고정 시간표 · 출결·과제·복습 TEST 관리형</p>
-              <p class="tcard-brief-f"><span class="tcard-fit-tag">추천</span><span>${l.operator ? esc(l.operator) + ' · ' : ''}지역 캠퍼스 없으면 이용 불가</span></p>
+              <p class="tcard-brief-s" data-testid="teacher-brief-${subj}-live-${i}">${esc(briefS)}</p>
+              <p class="tcard-meta-line" data-testid="live-sched-${subj}-${i}"><span class="tcard-fit-tag">일정</span><span>${esc(sched)}</span></p>
+              <p class="tcard-meta-line" data-testid="live-fee-${subj}-${i}"><span class="tcard-fit-tag">수강료</span><span>${esc(fee)}</span></p>
             </div>
           </div>
-          <div class="tcard-courselist">
-            <div class="tcl-head"><span>현강 라이브 1년 트랙</span><span class="tcl-flow">Q1 → Q2 → Q3 → Q4</span></div>
-            <ul class="tcl-list">${rows || '<li class="tcl-row"><span class="qbadge q-all">1년</span><span class="tcl-name">운영처 안내 확인 필요</span><span class="tcl-meta">현강</span></li>'}</ul>
-            ${names.length > 4 ? `<div class="tcl-more">+${names.length - 4}명 라인업</div>` : ''}
-          </div>
+          ${liveCardRowsHTML(t, subj, i)}
         </div>
         <div class="tcard-pick ${on ? 'on' : ''}" data-testid="pick-teacher-${subj}-live-${i}" aria-hidden="true">
           ${on ? `${I.check}<span>선택됨 — 다시 누르면 해제</span>` : '<span>카드 아무 곳이나 누르면 선택</span>'}
@@ -2216,39 +2405,65 @@
     return out;
   }
 
+  function selfCardRowsHTML(se, subj, i) {
+    const books = (se.books || []).map((b, j) => ({ b: b, j: j }))
+      .sort((x, y) => (qIndex(selfBookQuarter(x.b) || 'Q9') - qIndex(selfBookQuarter(y.b) || 'Q9')) || (x.j - y.j));
+    const shown = []; const used = {};
+    Q_IDS.forEach((q) => { const hit = books.find((x) => selfBookQuarter(x.b) === q); if (hit) { shown.push(hit); used[hit.b.id] = 1; } });
+    let fi = 0;
+    while (shown.length < 5 && fi < books.length) { const x = books[fi++]; if (!used[x.b.id]) { shown.push(x); used[x.b.id] = 1; } }
+    shown.sort((x, y) => qIndex(selfBookQuarter(x.b) || 'Q9') - qIndex(selfBookQuarter(y.b) || 'Q9'));
+    const rows = shown.map((x, k) => {
+      const b = x.b; const q = selfBookQuarter(b);
+      const meta = q ? clipText(`${b.recommended_period || Q_SHORT[q]}${b.price_krw ? ' · ' + Number(b.price_krw).toLocaleString('ko-KR') + '원' : ''}`, 24) : '출간 시기 미공개';
+      return `<li class="tcl-row" data-q="${q || 'none'}" data-testid="tcl-${subj}-self-${i}-${k}"><span class="qbadge ${q ? 'q-' + q.toLowerCase() : 'q-none'}">${q || '출간 시기 미공개'}</span><span class="tcl-name">${esc(b.short || b.title)}</span><span class="tcl-meta">${esc(meta)}</span></li>`;
+    }).join('');
+    const more = (se.books || []).length > shown.length ? `<div class="tcl-more" data-testid="tcl-more-${subj}-self-${i}">+${se.books.length - shown.length}권 총정리에서 보기</div>` : '';
+    return `<div class="tcard-courselist" data-testid="teacher-courses-${subj}-self-${i}">
+      <div class="tcl-head"><span>${esc(selfQuarterCountText(se))}</span><span class="tcl-flow">Q1 → Q2 → Q3 → Q4</span></div>
+      <ul class="tcl-list">${rows}</ul>${more}
+    </div>`;
+  }
+
   function v5SelfCard(subj, chip) {
     const out = { notes: [], cards: [] };
-    const pc = DB.single_platform_curriculums.self;
-    const bands = pc.subjects && pc.subjects[subj] && pc.subjects[subj].bands ? pc.subjects[subj].bands : {};
-    const pb = bands[chip.band] || bands.mid || bands[Object.keys(bands)[0]] || {};
-    const list = (pb.textbooks || pb.track || []);
-    const key = teacherKeyOf('self', '교재·기출 트랙');
+    const list = sortedSelfSeries(subj, chip);
     const sel = selectedTeacherOf(subj);
-    const on = !!(sel && sel.key === key);
-    const rows = list.slice(0, 4).map((b) => `<li class="tcl-row"><span class="qbadge q-all">1년</span><span class="tcl-name">${esc(b)}</span><span class="tcl-meta">교재</span></li>`).join('');
-    out.cards.push(`<article class="tcard tcard-brief tcard-photo pickable ${on ? 'is-selected' : ''}" role="button" tabindex="0" aria-pressed="${on}" data-action="pick-teacher" data-subj="${subj}" data-key="${esc(key)}" data-idx="0" data-testid="teacher-card-${subj}-self-0">
-      <div class="tcard-head">
-        <div class="tcard-who"><h3 class="tcard-name tcard-name-sm">교재·기출 트랙</h3><span class="iplat-badge p-self">독학</span></div>
-        ${on ? `<span class="tcard-mark">${I.check}<span>선택됨</span></span>` : ''}
-      </div>
-      <div class="tcard-main">
-        <div class="tcard-hero">
-          <div class="tprofile" style="--tc:${SUBJ_COLOR[subj] || '#64748B'}"><span class="tprofile-mono"><b>${esc(SUBJ_MARK[subj])}·독</b></span></div>
-          <div class="tcard-herotext">
-            <p class="tcard-brief-s">패스 없이 교재·기출·EBS 연계교재로 혼자 돌리는 트랙</p>
-            <p class="tcard-brief-f"><span class="tcard-fit-tag">추천</span><span>자기주도가 되고 비용을 최소화하고 싶은 학생 · 완강률이 무너지면 흐지부지</span></p>
+    out.notes.push(`<div class="v5-tnote" data-testid="v5-self-band-${subj}"><b>독학(교재 위주)</b> — 지금 등급(${esc(chip.label)})에 맞는 대표 시리즈부터 보여드립니다. 카드를 누르면 총정리 책 덱·로드맵에 그 시리즈가 들어갑니다.</div>`);
+    if (!list.length) { out.notes.push('<div class="v5-tnote">이 과목에 등록된 독학 시리즈가 없습니다.</div>'); return out; }
+    list.forEach((se, i) => {
+      const key = teacherKeyOf('self', se.id);
+      const on = !!(sel && sel.key === key && sel.platform === 'self');
+      const tid = `${subj}-self-${i}`;
+      const fit = selfSeriesFit(se, chip);
+      const revLabel = selfRevisedLabel(se);
+      const revBadge = `<span class="tcard-rec self-rev ${selfRevisedOk(se) ? '' : 'off'}" data-testid="self-rev-${subj}-${i}">${esc(revLabel)}</span>`;
+      out.cards.push(`<article class="tcard tcard-brief tcard-photo self-card pickable ${on ? 'is-selected' : ''}" role="button" tabindex="0" aria-pressed="${on}" data-action="pick-teacher" data-subj="${subj}" data-key="${esc(key)}" data-idx="${i}" data-instructor="${esc(se.series_name)}" data-testid="teacher-card-${subj}-self-${i}">
+        <div class="tcard-head">
+          <div class="tcard-who">
+            <h3 class="tcard-name tcard-name-sm">${esc(selfSeriesShort(se))}</h3>
+            <span class="iplat-badge p-self">독학</span>
+            ${revBadge}
+            ${fit === 2 ? `<span class="tcard-rec" data-testid="rec-${subj}-self-${i}">추천</span>` : ''}
           </div>
+          ${on ? `<span class="tcard-mark" data-testid="selected-mark-${subj}-self-${i}">${I.check}<span>선택됨</span></span>` : ''}
         </div>
-        <div class="tcard-courselist">
-          <div class="tcl-head"><span>교재 ${list.length}종</span><span class="tcl-flow">Q1 → Q2 → Q3 → Q4</span></div>
-          <ul class="tcl-list">${rows || '<li class="tcl-row"><span class="qbadge q-all">1년</span><span class="tcl-name">기출 교재</span><span class="tcl-meta">교재</span></li>'}</ul>
-          ${list.length > 4 ? `<div class="tcl-more">+${list.length - 4}개 교재</div>` : ''}
+        <div class="tcard-main">
+          <div class="tcard-hero">
+            <div class="tprofile tprofile-self" data-testid="teacher-photo-${esc(tid)}" style="--tc:${SUBJ_COLOR[subj] || '#64748B'}"><span class="tprofile-mono"><b>${esc(selfSeriesShort(se).slice(0, 2))}</b></span></div>
+            <div class="tcard-herotext">
+              <p class="tcard-brief-s" data-testid="teacher-brief-${subj}-self-${i}">${esc(clipText(se.brief_style || se.series_name, 68))}</p>
+              <p class="tcard-meta-line" data-testid="self-pub-${subj}-${i}"><span class="tcard-fit-tag">출판</span><span>${esc(clipText(`${se.publisher || '출판사 미공개'} · ${se.author || '저자 미공개'}`, 44))}</span></p>
+              <p class="tcard-meta-line" data-testid="self-meta-${subj}-${i}"><span class="tcard-fit-tag">정가</span><span>${esc(clipText(`${priceText(se.price_min, se.price_max)} · ${selfReleaseText(se)}${se.pending_count ? ` · 미공개 ${se.pending_count}권` : ''}`, 52))}</span></p>
+            </div>
+          </div>
+          ${selfCardRowsHTML(se, subj, i)}
         </div>
-      </div>
-      <div class="tcard-pick ${on ? 'on' : ''}" data-testid="pick-teacher-${subj}-self-0" aria-hidden="true">
-        ${on ? `${I.check}<span>선택됨 — 다시 누르면 해제</span>` : '<span>카드 아무 곳이나 누르면 선택</span>'}
-      </div>
-    </article>`);
+        <div class="tcard-pick ${on ? 'on' : ''}" data-testid="pick-teacher-${subj}-self-${i}" aria-hidden="true">
+          ${on ? `${I.check}<span>선택됨 — 다시 누르면 해제</span>` : '<span>카드 아무 곳이나 누르면 선택</span>'}
+        </div>
+      </article>`);
+    });
     return out;
   }
 
@@ -2969,7 +3184,7 @@
       </div>
       <div style="height:4px"></div>
       <div class="footer-note">
-        <b>기준</b> 2028학년도 통합형 수능(2027-11-18) · 2022 개정 · 수능 1년 고정. 가격·개강일·라인업은 2026-12-22 확인 기준이라 바뀔 수 있음. 결제 전 공식 페이지에서 다시 확인.
+        <b>기준</b> 2028학년도 통합형 수능(2027-11-18) · 2022 개정 · 수능 1년 고정. 가격·개강일·라인업은 2026-12-24 확인 기준이라 바뀔 수 있음. 결제 전 공식 페이지에서 다시 확인.
         <div style="margin-top:8px"><button type="button" class="link-btn admin-link" data-action="go-admin" data-testid="go-admin">관리자 — DB·상태 보기</button></div>
       </div>
     `;
@@ -3647,13 +3862,12 @@
      - live는 운영처 안내, self는 교재만
      ========================================================= */
   function liveSubjectLines(subj) {
-    const pc = DB.single_platform_curriculums.live;
     const out = [];
-    Object.keys(pc.providers || {}).forEach((key) => {
-      const p = pc.providers[key];
-      const insMap = p.instructors || p.instructors_2026_10_representative || p.instructors_2026_2027_season;
-      if (insMap && insMap[subj] && insMap[subj].length) {
-        out.push({ name: p.name, names: insMap[subj], operator: p.operator || '' });
+    liveBrandKeys().forEach((bk) => {
+      const b = liveBrands()[bk];
+      const sv = (b.subjects || {})[subj];
+      if (sv && (sv.instructors || []).length) {
+        out.push({ key: bk, name: b.short_name || b.name, names: sv.instructors.map((t) => t.name), operator: b.operator || '', referenceOnly: !!b.reference_only });
       }
     });
     return out;
@@ -3782,7 +3996,7 @@
       const lines = liveSubjectLines(subj);
       const pc = DB.single_platform_curriculums.live;
       const lb = (pc.live_by_subject_band || {})[chip.band] || (pc.live_by_subject_band || {}).mid || {};
-      const who = lines.length ? lines.map((l) => `${l.name} ${l.names.join('·')}`).join(' / ') : (lb.recommended || []).join(' / ');
+      const who = lines.length ? lines.map((l) => `${l.name} ${l.names.slice(0, 3).join('·')}${l.names.length > 3 ? ' 외 ' + (l.names.length - 3) + '명' : ''}`).join(' / ') : (lb.recommended || []).join(' / ');
       return { platform, main: '운영처 안내', text: hint || who || (lb.why || '') };
     }
     const pc = DB.single_platform_curriculums[platform];
@@ -3881,8 +4095,11 @@
       const courses = t ? dedupeBookCourses(t.courses) : [];
       if (courses.length) return { kind: 'teacher', platform: sel.platform, instructor: sel.instructor, courses, chosen: true, chip };
     }
-    if (sel && (sel.kind === 'live' || sel.kind === 'self')) {
-      return { kind: 'track', platform: sel.platform, instructor: sel.instructor, chosen: true, chip };
+    if (sel && sel.kind === 'live') {
+      return { kind: 'track', platform: 'live', instructor: sel.instructor, chosen: true, chip, liveSel: sel };
+    }
+    if (sel && sel.kind === 'self') {
+      return { kind: 'selfseries', platform: 'self', instructor: selfSeriesShort(sel.series), series: sel.series, courses: sel.series.books || [], chosen: true, chip };
     }
     const tp = plats.filter((p) => p === 'megastudy' || p === 'mimac')[0];
     if (tp) {
@@ -3895,6 +4112,8 @@
       return { kind: 'track', platform: 'live', instructor: lines.length ? lines.map((l) => l.name).join(' / ') : '현강 라이브', chosen: false, chip };
     }
     if (plats.indexOf('self') >= 0) {
+      const first = sortedSelfSeries(subj, chip)[0];
+      if (first) return { kind: 'selfseries', platform: 'self', instructor: selfSeriesShort(first), series: first, courses: first.books || [], chosen: false, chip };
       return { kind: 'track', platform: 'self', instructor: '교재·기출 트랙', chosen: false, chip };
     }
     return null;
@@ -3950,17 +4169,73 @@
     </div>`;
   }
 
+  /* v13 — 독학 시리즈 책 슬라이드 */
+  function summarySelfYearMapHTML(subj, plan, qcur, idx) {
+    const byQ = { Q1: [], Q2: [], Q3: [], Q4: [] };
+    (plan.courses || []).forEach((b) => { const q = selfBookQuarter(b); if (byQ[q]) byQ[q].push(b); });
+    const pendNames = (plan.courses || []).filter((b) => !selfBookQuarter(b)).map((b) => b.short || b.title);
+    return `<div class="v9-yearmap" data-testid="summary-yearmap-${subj}-${idx}">${Q_IDS.map((q) => {
+      const arr = byQ[q] || [];
+      const names = arr.map((b) => b.short || b.title);
+      const s = names.length ? `${names[0]}${names.length > 1 ? ` +${names.length - 1}` : ''}` : (q === 'Q1' && pendNames.length ? '출간 시기 미공개' : '복습·기출');
+      const title = names.length ? names.join(' · ') : (q === 'Q1' ? pendNames.join(' · ') : '');
+      return `<div class="v9-ym ${q === qcur ? 'on' : ''}" data-q="${q}" title="${esc(title)}"><b>${q}</b><span>${esc(s)}</span></div>`;
+    }).join('')}</div>`;
+  }
+  function summarySelfSlideHTML(subj, plan, b, i, total) {
+    const se = plan.series;
+    const q = selfBookQuarter(b);
+    const qLabel = q ? `${q} · ${b.recommended_period || Q_SHORT[q]}` : '출간 시기 미공개';
+    const stage = `${i + 1}권 / ${total}권`;
+    const rev = selfRevisedLabel(se);
+    const stats = [priceText(b.price_krw, null), b.pages_or_units || '쪽수 미공개', b.release_date ? String(b.release_date).slice(0, 10).replace(/-/g, '.') : (b.release_status || '출간 시기 미공개')].filter(Boolean).join(' · ');
+    return `<div class="v8-bookcard v9-bookcard v13-selfbook" data-testid="summary-self-${subj}-${i}" data-book-id="${esc(b.id)}">
+      <div class="v8-bookhead">
+        <span class="subj-mark ${subj}">${SUBJ_MARK[subj]}</span>
+        <span class="v8-booksubj" data-testid="summary-book-subj-${subj}-${i}">${esc(SUBJ_NAME[subj])} · ${esc(selfSeriesShort(se))}${plan.chosen ? '' : ' (자동 추천)'}</span>
+        <span class="v8-booklocal" data-testid="summary-book-local-${subj}-${i}">${i + 1} / ${total}</span>
+      </div>
+      ${q ? qMiniHTML(q, `summary-qmini-${subj}-${i}`, subj + i) : `<div class="v13-pending-pill" data-testid="summary-qmini-${subj}-${i}"><b>출간 시기 미공개</b><span>분기 자동 배치에서 제외 — 발행일 공개 후 배치</span></div>`}
+      ${summarySelfYearMapHTML(subj, plan, q, i)}
+      <div class="v8-coverwrap">
+        <div class="v7-cover v8-cover" data-theme="${(i % 5) + 1}"><div class="v7-cover-fallback"><span class="v7-cover-kicker">${esc(se.publisher || '독학 교재')}</span><span class="v7-cover-title">${esc(b.short || b.title)}</span><span class="v7-cover-sub">${esc(selfSeriesShort(se))} · ${i + 1}/${total}</span></div></div>
+      </div>
+      <div class="v8-bookmeta">
+        <span class="v7-bookq" data-testid="summary-book-period-${subj}-${i}">${esc(qLabel)}</span>
+        <span class="v7-bookstage">${esc(stage)}</span>
+      </div>
+      <div class="v8-bookname" data-testid="summary-book-name-${subj}-${i}">${esc(b.title)}</div>
+      <div class="v7-bookstats v8-bookstats">
+        <span class="tcourse-badge">${esc(rev)}</span>
+        <span>${esc(priceText(b.price_krw, null))}</span>
+        <span class="tcourse-basis">${esc(clipText(stats, 64))}</span>
+      </div>
+      <div class="v9-booksched" data-testid="summary-book-sched-${subj}-${i}">${esc(q ? `${b.volume_note ? b.volume_note + ' · ' : ''}${b.release_status || ''}` : `출간 시기 미공개 — ${b.release_status || '발행일 미공개'}`)}</div>
+      <p class="v8-bookblurb" data-testid="summary-book-blurb-${subj}-${i}">${esc(clipText(se.brief_style || '', 90))}</p>
+    </div>`;
+  }
+
   /* 현강 라이브·독학 트랙을 고른 과목은 실측 강좌가 없어 트랙 한 장으로 보여준다 */
   function summaryTrackSlideHTML(subj, plan) {
     const chip = plan.chip || viewChip(subj, state.chips[subj]);
     const time = subjectTimeInfo(subj);
     let s = '', f = '', lines = [], listLabel = '추천 교재';
     if (plan.platform === 'live') {
-      const ls = liveSubjectLines(subj);
-      s = '실시간 고정 시간표 · 출결·과제·복습 TEST 관리형';
-      f = '관리·강제성이 필요한 학생 · 지역 캠퍼스 없으면 이용 불가';
-      listLabel = '운영처 라인업';
-      lines = ls.length ? ls.map((l) => `${l.name} — ${(l.names || []).join(' · ')}`) : ['운영처 안내 확인 필요'];
+      const selL = plan.liveSel;
+      if (selL && selL.kind === 'live') {
+        const t = selL.liveTeacher || {};
+        s = clipText(t.brief_style || '실시간 라이브 수업', 90);
+        f = `${selL.brandName} · ${clipText(t.schedule_note || '', 44)} · ${clipText(t.fee_note || '', 36)}`;
+        listLabel = 'LIVE 커리큘럼';
+        lines = (selL.courses || []).map((c) => `${/^Q[1-4]$/.test(c.quarter || '') ? c.quarter : '개강 시기 미공개'} · ${c.short || c.name} (${c.recommended_period || '시기 미공개'})`);
+        if (!lines.length) lines = ['등록된 커리큘럼 없음'];
+      } else {
+        const ls = liveSubjectLines(subj);
+        s = '실시간 고정 시간표 · 출결·과제·복습 TEST 관리형';
+        f = '관리·강제성이 필요한 학생 · 지역 캠퍼스 없으면 이용 불가';
+        listLabel = '운영처 라인업';
+        lines = ls.length ? ls.map((l) => `${l.name} — ${(l.names || []).join(' · ')}`) : ['운영처 안내 확인 필요'];
+      }
     } else {
       const pc = DB.single_platform_curriculums.self;
       const bands = (pc.subjects && pc.subjects[subj] && pc.subjects[subj].bands) || {};
@@ -3975,7 +4250,7 @@
         <span class="v8-booksubj">${esc(SUBJ_NAME[subj])} · ${esc(PLATFORM_LABEL[plan.platform])}</span>
         <span class="v8-booklocal">트랙</span>
       </div>
-      <div class="v8-tracktitle">${esc(plan.instructor || PLATFORM_LABEL[plan.platform])}</div>
+      <div class="v8-tracktitle">${esc(plan.liveSel ? `${plan.liveSel.brandName} · ${plan.instructor}` : (plan.instructor || PLATFORM_LABEL[plan.platform]))}</div>
       <p class="tcard-brief-s">${esc(s)}</p>
       <p class="tcard-brief-f"><span class="tcard-fit-tag">추천</span><span>${esc(f)}</span></p>
       <div class="v8-tracklist">
@@ -4058,6 +4333,10 @@
         const sched = annualScheduleFor(subj, plan.platform, plan.instructor);
         plan.courses.forEach((c, i) => {
           slides.push({ subj, html: summaryBookSlideHTML(subj, plan, c, i, plan.courses.length, qMap, sched) });
+        });
+      } else if (plan.kind === 'selfseries') {
+        plan.courses.forEach((b, i) => {
+          slides.push({ subj, html: summarySelfSlideHTML(subj, plan, b, i, plan.courses.length) });
         });
       } else {
         slides.push({ subj, html: summaryTrackSlideHTML(subj, plan) });
@@ -4393,6 +4672,10 @@
   }
   function quarterCoursesOf(info, qid) {
     if (!info || !info.plan) return { real: [], planned: [] };
+    if (info.plan.kind === 'selfseries') {
+      const arr = (info.plan.courses || []).filter((b) => selfBookQuarter(b) === qid);
+      return { real: [], planned: [], all: arr, self: true };
+    }
     if (info.plan.kind !== 'teacher') return { real: [], planned: [], track: true };
     const arr = info.plan.courses.filter((c) => courseQuarterOf(c) === qid);
     return { real: arr.filter((c) => !isPlannedCourse(c)), planned: arr.filter((c) => isPlannedCourse(c)), all: arr };
@@ -4410,6 +4693,12 @@
         const subj = info.subj;
         if (qc.track) {
           rows += `<li><span class="yq-subj subj-${subj}">${SUBJ_TAB[subj]}</span><span class="yq-courses">${esc(info.plan.instructor || PLATFORM_LABEL[info.plan.platform] || '트랙')} · ${qid === 'Q1' ? '기초·개념' : qid === 'Q2' ? '기출·내신 병행' : qid === 'Q3' ? '심화·N제' : '실모·파이널'}</span><span class="yq-cnt">트랙</span></li>`;
+          return;
+        }
+        if (qc.self) {
+          const bnames = (qc.all || []).map((b) => b.short || b.title);
+          const blabel = bnames.length ? bnames.join(' · ') : '출간 시기 미공개 교재 제외';
+          rows += `<li><span class="yq-subj subj-${subj}">${SUBJ_TAB[subj]}</span><span class="yq-courses" title="${esc(bnames.join(' · '))}">${esc(blabel)}</span><span class="yq-cnt">${bnames.length ? bnames.length + '권' : '—'}</span></li>`;
           return;
         }
         const names = (qc.all || []).map((c) => c.short || c.name);
@@ -5456,7 +5745,7 @@
           return `${nm} <b>${esc(selP.instructor)}</b> — ${esc(names)}`;
         }
         if (selP && selP.kind === 'live' && pl === 'live') return `${nm} ${esc(selP.instructor)}`;
-        if (selP && selP.kind === 'self' && pl === 'self') return `${nm} 독학 교재·기출 트랙`;
+        if (selP && selP.kind === 'self' && pl === 'self') return `${nm} ${selP.series ? selfSeriesShort(selP.series) : '독학 교재·기출 트랙'}`;
         const band = bandFor(subj, f.grades[subj]);
         const pb = pc.subjects[subj].bands[band] || pc.subjects[subj].bands.low;
         if (pl === 'self') return `${nm} ${esc((pb.textbooks || []).slice(0, 2).join(', '))}`;
