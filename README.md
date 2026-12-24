@@ -192,7 +192,7 @@ python3 -m http.server 8000
 
 ### 데이터 교체할 때
 1. `data/curriculum_db.json`을 새 리서치 결과로 교체.
-2. `sw.js`의 `CACHE` 버전(현재 `curri-shell-v15`)을 올려야 방문자 브라우저가 새 캐시를 받습니다.
+2. `sw.js`의 `CACHE` 버전(현재 `curri-shell-v16`)을 올려야 방문자 브라우저가 새 캐시를 받습니다.
 3. `app.js`는 DB의 `meta.version`을 화면 푸터에 그대로 표시합니다.
 
 ---
@@ -469,3 +469,52 @@ Playwright(headless Chromium, 모바일 390×844(touch) + 데스크톱 1280×800
 - **복습·오답 메모 날짜별 키**: `curri_memo_v1` 키를 `csat|Q1|dec|3|목|2026-12-24`처럼 날짜(`YYYY-MM-DD`)까지 포함해 구분하고, 카드에 `자동 저장 · 12/24 (목)`을 표시. v9의 날짜 없는 레거시 키(`...|목`)는 오늘 슬롯에 한해 이어받아 저장 시 새 키로 옮긴다.
 - `sw.js` **`CACHE = 'curri-shell-v15'`**. 로그인 화면 없음·관리자 `1105` 잠금·강사 사진 59/59·Q1~Q4 로드맵·도넛·주차 이동 등 기존 기능 유지.
 - 검증: `../study-curriculum-deploy-verify/v11_verify.py` → `v11_verify_report.json` (로컬 PASS), `v11_live_verify.py` → `v11_live_verify_report.json` (라이브 PASS). 스크린샷 `../study-curriculum-deploy-verify/live_v11_calendar_weekly_mobile.png`, `live_v11_calendar_weekly_ipad.png`.
+
+## v12 — 김승리 2028 출시 일정 교정 · 대성마이맥 국어 6명 라인업 · 2028 미출제 미적분Ⅱ 제거 (2026-12-24)
+
+### 사용자 지적
+- "김승리 부분이 좀 이상함 올오카 프레임은 겨울방학 아닌가?" → 올오카 Frame 3종(독작·문학·화언)이 `season 2 [개념완성]`이라는 이유만으로 Q2(3~5월)에 박혀 있던 기계적 매핑 오류.
+- "유대종 김젬마는 왜 없음", "정석민 강주하도 없고" → 대성마이맥 국어 `lineup` 6명 중 김승리·홍지운만 카드가 있던 문제.
+- "김범준에 미적분 2는 왜있는데" → 2028 수능 수학은 대수·미적분Ⅰ·확률과통계만 출제(미적분Ⅱ·기하 진로선택).
+
+### 1) 김승리 — 2028 THE VIC EDITION 교재 입고 일정 기준으로 시기 교정
+공식 출처: `https://www.mimacstudy.com/ex/t925/2026/1123/557875_indexfull.ds` (2028 THE VIC EDITION 교재 패스 교재 입고 일정) + 공식 연간 커리큘럼 다이어그램(`tcd=925`).
+
+| 강좌 | 교정 전 | 교정 후 | 공식 근거 |
+|---|---|---|---|
+| 올오카 Origin | Q1 12~2월 | Q1 · 12월 | 교재 12월 9일 입고(12/11 개강) |
+| 올오카 Frame 독작 | **Q2 3~5월** | **Q1 · 12월 말~2월** | 교재 12월 말 입고 |
+| 올오카 Frame 문학 | **Q2 3~5월** | **Q1 · 12월 말~2월** | 교재 12월 말 입고 |
+| 올오카 Frame 화언 | (없음) | **Q1 · 12월 말~2월** (planned) | 교재 12월 말 입고 |
+| T.1.M | Q2 3~5월 | Q2 · 3월 | 교재 3월 초 |
+| KBS·EB-Schema [수특] | (수특·수완 합본 Q3) | **Q2 · 3~4월** (planned) | 수특 교재 3월 중순~4월 중순 |
+| 결격사유 | Q3 6~8월 | Q3 · 4월 말~6월 | 교재 4월 말 |
+| KBS·EB-Schema [수완] | (합본 Q3) | Q3 · 7월 | 수완 교재 7월 중순 |
+| 아수라일지라도 | Q4 | Q4 · 개강 시기 미공개 | 공식 다이어그램 season 4 [파이널], 월 미표기 |
+| 김승리 실전 모의고사·이감 | Q4 | Q4 · 시즌1 4월 말·시즌2 8월 초 | 교재 4월 말 / 8월 초 |
+
+- 2028 편성에 없는 2027 전용 레거시 3강좌(`kmr_2027_origin`, `kmr_2027_predator_wow`, `kmr_2027_select_hwa`)는 카드·책 덱에서 정리했습니다.
+- `course_plans`의 `2`·`34`·`low`·`unknown` 플랜에서 Frame 독작·문학을 Q2에서 Q1으로 내리고, Q1~Q4를 Origin·Frame → T.1.M·KBS 수특 → 결격사유·수완 → 아수라·실모 순으로 정리했습니다.
+- `kmr_2027_t1m`은 2028 강좌명(`2028 Test 1s rhythM`, 2027 완강 25강 기준)으로 표기.
+
+### 2) 대성마이맥 국어 6명 라인업 — 유대종·김젬마·강주하·정석민 추가
+`mimac.subjects.korean.course_lectures.courses`에 4명 53강좌 추가(공식 데이터만 사용, 미개강·강수 미공개는 `planned:true`, `lectures_total:null`), `annual_curricula`에 4명의 공식 표·타임라인 기록.
+
+| 강사 | 공식 근거 | Q1 (12~2월) | Q2 (3~5월) | Q3 (6~8월) | Q4 (9~11월) |
+|---|---|---|---|---|---|
+| 유대종 | 공식 상반기 출시일정(STEP1 12월 중순·주간지 12월 말·STEP2 2월 초) + 2028 개념 ALL 교재 배송(1월/2월) | 국치독 15, 얼리버드 화법과 언어 18, 인셉션 63, 총론 35, 스코프 파노라마(2월 초), 데일리 유대종(12월 말) | O.V.S*, 화법·작문 스팀팩* (STEP 3·월 미공개) | E-뮨*, 진또배기* (STEP 3/3.5·월 미공개) | 유대종의 미*, 유대종·이감 모의고사* (STEP 4·월 미공개) |
+| 김젬마 | 공식 2028 '수능 국어는 패턴' 타임라인(월 표기) | 봄봄 문학 17·독서와 작문 13·화법과 언어 19(12~3월), 쉬바국(12~1월), 이감 신유형(12~1월) | 별 헤는 밤 문학·독서(3~6월), 문학·독서 강화(2~5월), 듄스트라다무스 고전·현대(3~9월) | 선지의 자격(6~8월), 선지 강화(6~9월), 듄스트라다무스 수능완성(7~9월) | FINAL 5일 완성·최종 선지 둘 중 하나·이감 FINAL(7~11월) |
+| 강주하 | 공식 2028 커리큘럼 TIME LINE(월 표기) | 시그널 14(12월), 신드롬 독서·문학·화법과 언어(1~3월) | 포커스 독서·문학(3~4월), EBS-EASY(3~7월) | E-싱크 독서·문학(5~7월), 하이재커(8월) | 피스 메이커(9~10월), 이감·상상 FINAL 모의고사(10~11월) |
+| 정석민 | 공식 정석국어 연간 커리큘럼 다이어그램(Season 0~4·연계 월 표기) | Season 0 문학 개념의 정석(12~1월), Season 1 비문학 독해의 원리 B·문학 기출의 정석 B·문법의 이론과 유형(1~3월) | Season 2 비문학 독해의 원리 A·문학 기출의 정석 A(3~5월), 매E네 시즌1~3(3~10월) | Season 3 비문학 원리와 실전·문학 상황추론(5~7월), Season 4 비문학 실전의 독해·문학 실전의 정석(7~10월) | (Season 4가 10월까지·별도 Q4 강좌 없음) |
+
+`*` = 공식 페이지에 월 표기가 없어 `recommended_period: "개강 시기 미공개"`, `basis: "공식 연간 커리 STEP 순서 기준(월 미공개)"`로 STEP 순서만 근거로 배치(지어낸 월 없음).
+- 배치 원칙: 공식 출시일·입고일·타임라인·다이어그램에 적힌 월(Graph 범위)을 보고 **그 강좌의 월이 가장 많이 걸친 분기**(동률이면 시작 월이 속한 분기)에 배치하고, `recommended_period`에 공식 표기 월 범위를 그대로 적었습니다. 예: 봄봄 개념 12~3월(Q1 3개월) → Q1 · 결격사유 4월 말~6월(Q3 2개월) → Q3 · FINAL 5일 완성 7~11월(Q4 3개월) → Q4 · Season 3 5~7월(Q3 2개월) → Q3.
+- 사진: 대성마이맥 공식 CDN `cdnimg.mimacstudy.com/mimac_sh/images/tzone/{tcd}/{tcd}_0019.png` (유대종 1028 · 김젬마 970 · 강주하 1109 · 정석민 1034) → 320×320 JPEG → `assets/teachers/yoodaejong.jpg` · `kimjemma.jpg` · `kangjooha.jpg` · `jeongseokmin.jpg` (강사 사진 59/59 → **63/63**). `TEACHER_PHOTOS`·`TEACHER_BRIEF`에 4명 추가.
+
+### 3) 2028 수능 미출제 미적분Ⅱ 제거
+- `mimac.subjects.math`의 김범준 `Starting Block 미적분Ⅱ`, `KICE Anatomy 미적분Ⅱ`, `The Hurdling 미적분Ⅱ`(2027ver., 진로선택) 3강좌를 제거하고 `TEACHER_COURSE_ORDER['김범준']`에서도 뺐습니다. 메가스터디·대성마이맥 수학 전 강사 강좌·플랜에 미적분Ⅱ·기하 0건.
+
+### 4) 캐시 · 검증
+- `sw.js` **`CACHE = 'curri-shell-v16'`**, `data/curriculum_db.json` `meta.version` 1.3.0 → **1.3.1**.
+- 검증: `../study-curriculum-deploy-verify/v12_verify.py` → `v12_verify_report.json` (로컬 PASS), `v12_verify.py live` → `v12_live_verify_report.json` (라이브 PASS).
+- 스크린샷: `../study-curriculum-deploy-verify/live_v12_kimseungri_fixed.png`, `live_v12_mimac_korean_teachers.png`(6명 카드 합본), `v12_local_korean_mimac_mobile.png`, `v12_local_korean_mimac_ipad.png`, `v12_local_roadmap_q1_janfeb_ipad.png`.

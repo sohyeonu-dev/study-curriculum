@@ -86,7 +86,11 @@
     'megastudy|정우정': 'assets/teachers/jeongwoojeong.jpg',
     'megastudy|함석진': 'assets/teachers/hamseokjin.jpg',
     'mimac|김승리': 'assets/teachers/kimseungri.jpg',
+    'mimac|유대종': 'assets/teachers/yoodaejong.jpg',
+    'mimac|김젬마': 'assets/teachers/kimjemma.jpg',
     'mimac|홍지운': 'assets/teachers/hongjiwoon.jpg',
+    'mimac|강주하': 'assets/teachers/kangjooha.jpg',
+    'mimac|정석민': 'assets/teachers/jeongseokmin.jpg',
     'mimac|이미지': 'assets/teachers/leeji.jpg',
     'mimac|한석원': 'assets/teachers/hanseokwon.jpg',
     'mimac|정병호': 'assets/teachers/jeongbyeongho.jpg',
@@ -1497,7 +1501,11 @@
     '윤지영': { s: '수능개념구축 독서 12강, 개념 구멍 압축 단강', f: '독서 개념이 빈 5등급 이하 입구 · 단독으로 국어 전체 불가' },
     /* 국어 · 대성마이맥 */
     '김승리': { s: '올오카 Origin → Frame → T.1.M, 행동 강령형 독해 커리', f: '독해 틀을 하나로 고정하고 싶은 2~4등급 · 강령만 외우면 소용없음' },
+    '유대종': { s: '국치독 → 인셉션·총론 → 스코프 파노라마 → O.V.S → 유대종의 미, STEP 커리', f: '2~4등급 · STEP 0은 노베 전용, 개념 있으면 STEP 1부터' },
+    '김젬마': { s: '쉬바국 → 봄봄 개념 → 별 헤는 밤 → 선지 강화 → FINAL, 패턴 커리', f: '2~4등급 문학·독서를 패턴으로 · 강좌 많아 단계별 1개만' },
     '홍지운': { s: '구원의 서막 문해·문학·언어, 국어 입구 입문 커리', f: '올오카 전 노베 입구 · 1년 단독 커리는 아님' },
+    '강주하': { s: '시그널 → 신드롬 → 포커스·E-싱크 → 하이재커 → 피스메이커', f: '2~3등급 · 2028 신규 강사라 OT 확인 후 선택' },
+    '정석민': { s: '문학 개념의 정석 → 비문학 독해의 원리 → 실전의 독해, 정석국어', f: '2~4등급 · 시즌3(5~7월)·시즌4(7~10월) 겹침 주의' },
     /* 수학 · 메가스터디 */
     '현우진': { s: 'NOBAE·시발점 → 수분감·뉴런·드릴제로 풀커리', f: '실전 개념·기출 4점을 정복하려는 1~3등급 · 5등급 이하 직행 금지' },
     '김기현': { s: 'FOUNDATION·KICK-OFF → IDEA → 기출생각집 4점', f: '조건 해석을 체화하고 싶은 2~4등급 · 1등급 기초 재수강 비효율' },
@@ -1575,7 +1583,7 @@
     '정석준': ['jsj_zero', 'jsj_encode', 'jsj_crossout'],
     '어준규&이기상': ['aj_start', 'aj_concept'],
     '주예지': ['jyj_openrun_gong1', 'jyj_openrun_dae', 'jyj_ready_dae', 'jyj_ready_mi', 'jyj_ready_hw'],
-    '김범준': ['kbf_sb_math1', 'kbf_sb_math2', 'kbf_sb_mi', 'kbf_sb_hw', 'kbf_ka_math1', 'kbf_ka_math2', 'kbf_ka_mi', 'kbf_ka_hw', 'kbf_th_math1', 'kbf_th_math2', 'kbf_th_mi', 'kbf_th_hw']
+    '김범준': ['kbf_sb_math1', 'kbf_sb_math2', 'kbf_sb_hw', 'kbf_ka_math1', 'kbf_ka_math2', 'kbf_ka_hw', 'kbf_th_math1', 'kbf_th_math2', 'kbf_th_hw']
   };
 
   function parseTeacherKey(key) {
