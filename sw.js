@@ -1,5 +1,5 @@
 /* 오프라인에서도 열리게 앱 셸 + 커리큘럼 DB를 캐시한다. */
-const CACHE = 'curri-shell-v17';
+const CACHE = 'curri-shell-v18';
 const SHELL = [
   './',
   './index.html',
