@@ -2,7 +2,7 @@
  "meta": {
   "title": "고등학생 맞춤 수능·내신 교재·커리큘럼 DB",
   "subtitle": "2028학년도 통합형 수능(2027-11-18) · 2022 개정 · 내신 5등급제 기준 / 2027학년도 수능(2026-11-19) 레거시 포함",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "as_of": "2026-12-22",
   "timezone": "Asia/Seoul",
   "intended_use": "고교 맞춤 커리큘럼 미니앱(수능/내신 선택, 내신 4주·8주, 수능 1년, 학년 입력, 모의고사 등급 입력, 플랫폼 1개 선택)의 데이터 소스",
@@ -40,7 +40,8 @@
   "disclaimer": "가격·개강일·강사 라인업·환급 조건은 2026-12-22 확인 기준이며 수시로 변동됩니다. 결제 전 각 공식 페이지에서 재확인하세요. 2028학년도 수능 시행 기본계획은 2027년 3월 공고 예정(평가원).",
   "korean_course_lectures_added": "2026-12-22 · 메가스터디/대성마이맥 국어 공식 강좌 페이지 실측(총 N강·평균 M분)",
   "course_lectures_extended": "2026-12-22 · 메가스터디/대성마이맥 수학·영어·통합사회·통합과학 공식 강좌 페이지 실측(course_lectures·course_plans). 겨울방학(Q1) 배분 10.0h(국 3.0·수 5.0·영 1.0·탐 1.0, 탐구는 통사·통과 격일 1.0h 로테이션)",
-  "curriculum_alignment_v9": "2026-12-23 · 메가스터디·대성마이맥 공식 연간 커리큘럼 표/이미지로 강좌별 quarters/stage 교정. 연간 표에만 있고 아직 미개강/미등록인 강좌는 planned=true, 강수 미공개로 추가."
+  "curriculum_alignment_v9": "2026-12-23 · 메가스터디·대성마이맥 공식 연간 커리큘럼 표/이미지로 강좌별 quarters/stage 교정. 연간 표에만 있고 아직 미개강/미등록인 강좌는 planned=true, 강수 미공개로 추가.",
+  "curriculum_alignment_v12": "2026-12-24 · 김승리 2028 공식 교재 입고 일정 기준 시기 교정(올오카 Frame → Q1, T.1.M Q2, 결격사유 4월 말~, KBS·EB-Schema 수특/수완 분리) · 대성마이맥 국어 유대종·김젬마·강주하·정석민 2028 공식 커리큘럼/타임라인 추가(월 표기 기준 배치, 월 미공개 강좌는 STEP 순서로만 배치) · 2028 수능 미출제 미적분Ⅱ 강좌 제거"
  },
  "exam_system": {
   "as_of": "2026-12-22",
@@ -6508,25 +6509,11 @@
         "lectures_total": 18,
         "avg_min": null,
         "basis": "2028 공식",
-        "status": "2028 시즌 · 제작 중(2027-12-11 개강)",
+        "status": "2028 시즌 · 제작 중(교재 12월 9일 입고 · 2027-12-11 개강)",
         "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00060985",
         "quarter": "Q1",
         "stage": "season 1 [개념]",
-        "recommended_period": "12~2월"
-       },
-       {
-        "id": "kmr_2027_origin",
-        "name": "2027 All Of KICE [Origin]",
-        "short": "올오카 Origin(2027)",
-        "instructor": "김승리",
-        "lectures_total": 14,
-        "avg_min": null,
-        "basis": "2027 완강 기준",
-        "status": "2027 시즌 완강",
-        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00057312",
-        "quarter": "Q1",
-        "stage": "season 1 [개념]",
-        "recommended_period": "12~2월"
+        "recommended_period": "12월"
        },
        {
         "id": "kmr_2027_predator_dokseo",
@@ -6536,12 +6523,12 @@
         "lectures_total": 32,
         "avg_min": null,
         "basis": "2027 완강 기준",
-        "status": "2028 [Frame] 개강 전 · 2027 [Predator : 독서] 완강 강수 기준",
+        "status": "2028 [Frame] 개강 전 · 교재 12월 말 입고 예정 · 2027 [Predator : 독서] 완강 강수 기준",
         "basis_note": "2027 All Of KICE [Predator : 독서] 32강 완강 기준",
         "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00057313",
-        "quarter": "Q2",
-        "stage": "season 2 [개념완성]",
-        "recommended_period": "3~5월"
+        "quarter": "Q1",
+        "stage": "season 1 [개념]",
+        "recommended_period": "12월 말~2월"
        },
        {
         "id": "kmr_2027_predator_munhak",
@@ -6551,54 +6538,57 @@
         "lectures_total": 38,
         "avg_min": null,
         "basis": "2027 완강 기준",
-        "status": "2028 [Frame] 개강 전 · 2027 [Predator : 문학] 완강 강수 기준",
+        "status": "2028 [Frame] 개강 전 · 교재 12월 말 입고 예정 · 2027 [Predator : 문학] 완강 강수 기준",
         "basis_note": "2027 All Of KICE [Predator : 문학] 38강 완강 기준",
         "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00057314",
-        "quarter": "Q2",
-        "stage": "season 2 [개념완성]",
-        "recommended_period": "3~5월"
+        "quarter": "Q1",
+        "stage": "season 1 [개념]",
+        "recommended_period": "12월 말~2월"
        },
        {
-        "id": "kmr_2027_predator_wow",
-        "name": "2027 All Of KICE [Predator : 독서 W.O.W]",
-        "short": "독서 W.O.W",
+        "id": "kmr_plan_q1_frame_hwa",
+        "name": "2028 All Of KICE [Frame : 화법과 언어]",
+        "short": "올오카 Frame 화언",
         "instructor": "김승리",
-        "lectures_total": 56,
+        "lectures_total": null,
         "avg_min": null,
-        "basis": "2027 완강 기준",
-        "status": "2027 시즌 완강",
-        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00057878",
-        "quarter": "Q2",
-        "stage": "season 2 [개념완성]",
-        "recommended_period": "3~5월"
+        "basis": "공식 연간 커리 기준",
+        "status": "개강 예정 · 교재 12월 말 입고 예정 · 공식 연간 커리 기준(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/ex/t925/2026/1123/557875_indexfull.ds",
+        "quarter": "Q1",
+        "stage": "season 1 [개념]",
+        "recommended_period": "12월 말~2월",
+        "planned": true
        },
        {
         "id": "kmr_2027_t1m",
-        "name": "2027 Test 1s rhythM",
+        "name": "2028 Test 1s rhythM",
         "short": "T.1.M",
         "instructor": "김승리",
         "lectures_total": 25,
         "avg_min": null,
         "basis": "2027 완강 기준",
-        "status": "2027 시즌 완강 · 2028 시즌 3월 초 출시 예정",
+        "status": "2028 시즌 개강 전 · 교재 3월 초 입고 예정 · 2027 완강 강수 기준",
         "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00058325",
         "quarter": "Q2",
         "stage": "season 2 [개념완성]",
-        "recommended_period": "3~5월"
+        "recommended_period": "3월",
+        "basis_note": "2027 Test 1s rhythM 25강 완강 기준"
        },
        {
-        "id": "kmr_2027_select_hwa",
-        "name": "2027 김승리의 선택 [화법과 작문] 시즌1",
-        "short": "선택 화작 시즌1",
+        "id": "kmr_plan_q2_kbs_suteuk",
+        "name": "2028 KBS·EB-Schema in VIC-FLIX [수특]",
+        "short": "KBS·EB-Schema 수특",
         "instructor": "김승리",
-        "lectures_total": 16,
+        "lectures_total": null,
         "avg_min": null,
-        "basis": "2027 완강 기준",
-        "status": "2027 시즌 완강",
-        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00058352",
+        "basis": "공식 연간 커리 기준",
+        "status": "개강 예정 · 수특 교재 3월 중순~4월 중순 입고 예정 · 공식 연간 커리 기준(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/ex/t925/2026/1123/557875_indexfull.ds",
         "quarter": "Q2",
-        "stage": "season 2 [개념완성]",
-        "recommended_period": "3~5월"
+        "stage": "EBS 연계",
+        "recommended_period": "3~4월",
+        "planned": true
        },
        {
         "id": "kmr_plan_q3",
@@ -6608,26 +6598,26 @@
         "lectures_total": null,
         "avg_min": null,
         "basis": "공식 연간 커리 기준",
-        "status": "개강 예정 · 공식 연간 커리 기준(강수 미공개)",
-        "source_url": "https://m.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=925",
+        "status": "개강 예정 · 교재 4월 말 입고 예정 · 공식 연간 커리 기준(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/ex/t925/2026/1123/557875_indexfull.ds",
         "quarter": "Q3",
         "stage": "season 3 [심화]",
-        "recommended_period": "6~8월",
+        "recommended_period": "4월 말~6월",
         "planned": true
        },
        {
-        "id": "kmr_plan_q3_kbs_in_vic_flix",
-        "name": "2028 KBS·EB-Schema in VIC-FLIX [수특·수완]",
-        "short": "KBS in VIC-FLIX",
+        "id": "kmr_plan_q3_kbs_suwan",
+        "name": "2028 KBS·EB-Schema in VIC-FLIX [수완]",
+        "short": "KBS·EB-Schema 수완",
         "instructor": "김승리",
         "lectures_total": null,
         "avg_min": null,
         "basis": "공식 연간 커리 기준",
-        "status": "개강 예정 · 공식 연간 커리 기준(강수 미공개)",
-        "source_url": "https://m.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=925",
+        "status": "개강 예정 · 수완 교재 7월 중순 입고 예정 · 공식 연간 커리 기준(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/ex/t925/2026/1123/557875_indexfull.ds",
         "quarter": "Q3",
         "stage": "EBS 연계",
-        "recommended_period": "6~8월",
+        "recommended_period": "7월",
         "planned": true
        },
        {
@@ -6638,11 +6628,11 @@
         "lectures_total": null,
         "avg_min": null,
         "basis": "공식 연간 커리 기준",
-        "status": "개강 예정 · 공식 연간 커리 기준(강수 미공개)",
+        "status": "개강 예정 · 공식 연간 커리 기준(개강 시기·강수 미공개)",
         "source_url": "https://m.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=925",
         "quarter": "Q4",
         "stage": "season 4 [파이널]",
-        "recommended_period": "9~11월",
+        "recommended_period": "개강 시기 미공개",
         "planned": true
        },
        {
@@ -6653,11 +6643,424 @@
         "lectures_total": null,
         "avg_min": null,
         "basis": "공식 연간 커리 기준",
-        "status": "개강 예정 · 공식 연간 커리 기준(강수 미공개)",
-        "source_url": "https://m.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=925",
+        "status": "개강 예정 · 시즌1 교재 4월 말·시즌2 8월 초 출시 · 공식 연간 커리 기준(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/ex/t925/2026/1123/557875_indexfull.ds",
         "quarter": "Q4",
         "stage": "모의고사",
-        "recommended_period": "9~11월",
+        "recommended_period": "시즌1 4월 말 · 시즌2 8월 초",
+        "planned": true
+       },
+       {
+        "id": "yjd_2028_guccidok",
+        "name": "[2028] 국어, 치열하게 독하게",
+        "short": "국치독",
+        "instructor": "유대종",
+        "lectures_total": 15,
+        "avg_min": null,
+        "basis": "2028 공식",
+        "status": "2028 시즌 완강(전 차시 완강 · STEP 0 기초 입문)",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00060954",
+        "quarter": "Q1",
+        "stage": "STEP 0 기초 입문",
+        "recommended_period": "12월"
+       },
+       {
+        "id": "yjd_2028_earlybird",
+        "name": "[2028] 얼리버드 화법과 언어",
+        "short": "얼리버드 화법과 언어",
+        "instructor": "유대종",
+        "lectures_total": 18,
+        "avg_min": null,
+        "basis": "2028 공식",
+        "status": "2028 시즌 완강",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00060548",
+        "quarter": "Q1",
+        "stage": "STEP 0 기초 입문",
+        "recommended_period": "12월"
+       },
+       {
+        "id": "yjd_2028_inception",
+        "name": "[2028] 인셉션(inception) 강의패키지",
+        "short": "인셉션",
+        "instructor": "유대종",
+        "lectures_total": 63,
+        "avg_min": null,
+        "basis": "2028 공식",
+        "status": "제작 중 · 2028 공식 강좌 페이지(인셉션 독해·독서·문학·문학개념어 패키지)",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00061076",
+        "quarter": "Q1",
+        "stage": "STEP 1 기본 개념",
+        "recommended_period": "12월 중순~2월"
+       },
+       {
+        "id": "yjd_2028_chongron",
+        "name": "[2028] 총론 강의패키지",
+        "short": "총론(언어·화법·작문)",
+        "instructor": "유대종",
+        "lectures_total": 35,
+        "avg_min": null,
+        "basis": "2028 공식",
+        "status": "제작 중 · 언어 총론 1월 출시 예정 · 화법 총론·작문 총론 2월 출시 예정",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00061385",
+        "quarter": "Q1",
+        "stage": "STEP 1 개념완성",
+        "recommended_period": "1~2월"
+       },
+       {
+        "id": "yjd_plan_q1_scope",
+        "name": "[2028] 스코프 파노라마 기.실.해 (독서·문학·화법과 언어·작문)",
+        "short": "스코프 파노라마",
+        "instructor": "유대종",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리 기준",
+        "status": "개강 예정 · 공식 상반기 강의 출시일정 2월 초 예정(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/ex/t1028/2026/1119/215797_indexfull.ds",
+        "quarter": "Q1",
+        "stage": "STEP 2 실전 기출",
+        "recommended_period": "2월 초",
+        "planned": true
+       },
+       {
+        "id": "yjd_plan_q1_daily",
+        "name": "[2028] 데일리 유대종 시즌1~3 (주간지·독학서)",
+        "short": "데일리 유대종",
+        "instructor": "유대종",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리 기준",
+        "status": "개강 예정 · 공식 상반기 강의 출시일정 12월 말 예정(강독서)",
+        "source_url": "https://www.mimacstudy.com/ex/t1028/2026/1119/215797_indexfull.ds",
+        "quarter": "Q1",
+        "stage": "주간지 [독학서]",
+        "recommended_period": "12월 말",
+        "planned": true
+       },
+       {
+        "id": "yjd_plan_q2_ovs",
+        "name": "[2028] O.V.S (EBS 연계) 현대운문·고전운문·현대산문·고전산문·수능완성",
+        "short": "O.V.S",
+        "instructor": "유대종",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리 STEP 순서 기준(월 미공개)",
+        "status": "개강 예정 · 공식 연간 커리 STEP 3 연계(월 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1028",
+        "quarter": "Q2",
+        "stage": "STEP 3 연계",
+        "recommended_period": "개강 시기 미공개",
+        "planned": true
+       },
+       {
+        "id": "yjd_plan_q2_steampack",
+        "name": "[2028] 화법과 언어 스팀팩 · 작문 스팀팩",
+        "short": "화법·작문 스팀팩",
+        "instructor": "유대종",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리 STEP 순서 기준(월 미공개)",
+        "status": "개강 예정 · 공식 연간 커리 STEP 3 연계(월 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1028",
+        "quarter": "Q2",
+        "stage": "STEP 3 연계",
+        "recommended_period": "개강 시기 미공개",
+        "planned": true
+       },
+       {
+        "id": "yjd_plan_q3_emune",
+        "name": "[2028] E-뮨 시즌1~3 (독서 강훈련·문학 연계 모의고사)",
+        "short": "E-뮨",
+        "instructor": "유대종",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리 STEP 순서 기준(월 미공개)",
+        "status": "개강 예정 · 공식 연간 커리 STEP 3 심화 연계(월 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1028",
+        "quarter": "Q3",
+        "stage": "STEP 3 심화 연계",
+        "recommended_period": "개강 시기 미공개",
+        "planned": true
+       },
+       {
+        "id": "yjd_plan_q3_jintto",
+        "name": "[2028] 진또배기(시그니처) 독서·문학",
+        "short": "진또배기",
+        "instructor": "유대종",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리 STEP 순서 기준(월 미공개)",
+        "status": "개강 예정 · 공식 연간 커리 STEP 3.5 심화(월 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1028",
+        "quarter": "Q3",
+        "stage": "STEP 3.5 심화",
+        "recommended_period": "개강 시기 미공개",
+        "planned": true
+       },
+       {
+        "id": "yjd_plan_q4_ydjmi",
+        "name": "[2028] 유대종의 미 FULL·CORE",
+        "short": "유대종의 미",
+        "instructor": "유대종",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리 STEP 순서 기준(월 미공개)",
+        "status": "개강 예정 · 공식 연간 커리 STEP 4.0 파이널(월 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1028",
+        "quarter": "Q4",
+        "stage": "STEP 4.0 파이널",
+        "recommended_period": "개강 시기 미공개",
+        "planned": true
+       },
+       {
+        "id": "yjd_plan_q4_mock",
+        "name": "[2028] 유대종 모의고사 · 이감 FINAL 모의고사",
+        "short": "유대종·이감 모의고사",
+        "instructor": "유대종",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리 STEP 순서 기준(월 미공개)",
+        "status": "개강 예정 · 공식 연간 커리 모의고사(월 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1028",
+        "quarter": "Q4",
+        "stage": "모의고사",
+        "recommended_period": "개강 시기 미공개",
+        "planned": true
+       },
+       {
+        "id": "gjm_2028_bb_munhak",
+        "name": "2028 봄봄 개념 : 기출 문학의 패턴",
+        "short": "봄봄 문학",
+        "instructor": "김젬마",
+        "lectures_total": 17,
+        "avg_min": null,
+        "basis": "2028 공식",
+        "status": "제작 중 · 교재 11월 말 출시 · 공식 타임라인 12~3월",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00060758",
+        "quarter": "Q1",
+        "stage": "개념",
+        "recommended_period": "12~3월"
+       },
+       {
+        "id": "gjm_2028_bb_dokjak",
+        "name": "2028 봄봄 개념 : 기출 독서와 작문의 패턴",
+        "short": "봄봄 독서와 작문",
+        "instructor": "김젬마",
+        "lectures_total": 13,
+        "avg_min": null,
+        "basis": "2028 공식",
+        "status": "제작 중 · 교재 12월 중 출시 · 공식 타임라인 12~3월",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00060759",
+        "quarter": "Q1",
+        "stage": "개념",
+        "recommended_period": "12~3월"
+       },
+       {
+        "id": "gjm_2028_bb_hwanon",
+        "name": "2028 봄봄 개념 : 기출 화법과 언어의 패턴",
+        "short": "봄봄 화법과 언어",
+        "instructor": "김젬마",
+        "lectures_total": 19,
+        "avg_min": null,
+        "basis": "2028 공식",
+        "status": "제작 중 · 교재 12월 중 출시 · 공식 타임라인 12~3월",
+        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00060760",
+        "quarter": "Q1",
+        "stage": "개념",
+        "recommended_period": "12~3월"
+       },
+       {
+        "id": "gjm_plan_q1_shiba",
+        "name": "[22개정] 수능 입문 쉬바국",
+        "short": "쉬바국",
+        "instructor": "김젬마",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리 타임라인(월 표기)",
+        "status": "개강 예정 · 공식 타임라인 12~1월(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/ex/t970/2026/1119/789456_indexfull.ds",
+        "quarter": "Q1",
+        "stage": "입문",
+        "recommended_period": "12~1월",
+        "planned": true
+       },
+       {
+        "id": "gjm_plan_q1_igam_sinyuhyeong",
+        "name": "[이감] 신유형 문제 풀이 (이감 신유형 모의고사)",
+        "short": "이감 신유형 모의고사",
+        "instructor": "김젬마",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리 타임라인(월 표기)",
+        "status": "개강 예정 · 공식 타임라인 12~1월(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/ex/t970/2026/1119/789456_indexfull.ds",
+        "quarter": "Q1",
+        "stage": "모의고사",
+        "recommended_period": "12~1월",
+        "planned": true
+       },
+       {
+        "id": "gjm_plan_q2_byeol_munhak",
+        "name": "별 헤는 밤 <문학>",
+        "short": "별 헤는 밤 문학",
+        "instructor": "김젬마",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리 타임라인(월 표기)",
+        "status": "개강 예정 · 공식 타임라인 3~6월(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/ex/t970/2026/1119/789456_indexfull.ds",
+        "quarter": "Q2",
+        "stage": "심화",
+        "recommended_period": "3~6월",
+        "planned": true
+       },
+       {
+        "id": "gjm_plan_q2_byeol_dokseo",
+        "name": "별 헤는 밤 <독서>",
+        "short": "별 헤는 밤 독서",
+        "instructor": "김젬마",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리 타임라인(월 표기)",
+        "status": "개강 예정 · 공식 타임라인 3~6월(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/ex/t970/2026/1119/789456_indexfull.ds",
+        "quarter": "Q2",
+        "stage": "심화",
+        "recommended_period": "3~6월",
+        "planned": true
+       },
+       {
+        "id": "gjm_plan_q1_ganghwa_munhak",
+        "name": "문학 강화 (고전시가·고전산문·현대시·현대산문)",
+        "short": "문학 강화",
+        "instructor": "김젬마",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리 타임라인(월 표기)",
+        "status": "개강 예정 · 공식 타임라인 2~5월(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/ex/t970/2026/1119/789456_indexfull.ds",
+        "quarter": "Q2",
+        "stage": "집중공략",
+        "recommended_period": "2~5월",
+        "planned": true
+       },
+       {
+        "id": "gjm_plan_q1_ganghwa_dokseo",
+        "name": "독서 강화 (과학·기술·법·경제·인문·예술)",
+        "short": "독서 강화",
+        "instructor": "김젬마",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리 타임라인(월 표기)",
+        "status": "개강 예정 · 공식 타임라인 2~5월(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/ex/t970/2026/1119/789456_indexfull.ds",
+        "quarter": "Q2",
+        "stage": "집중공략",
+        "recommended_period": "2~5월",
+        "planned": true
+       },
+       {
+        "id": "gjm_plan_q2_dune_classic",
+        "name": "듄스트라다무스 [고전문학]·[현대문학]",
+        "short": "듄스트라다무스 고전·현대문학",
+        "instructor": "김젬마",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리 타임라인(월 표기)",
+        "status": "개강 예정 · 공식 타임라인 3~9월(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/ex/t970/2026/1119/789456_indexfull.ds",
+        "quarter": "Q2",
+        "stage": "수특/수완",
+        "recommended_period": "3~9월",
+        "planned": true
+       },
+       {
+        "id": "gjm_plan_q3_seonji_jagyeok",
+        "name": "선지의 자격 <보기>와 선지의 행동강령",
+        "short": "선지의 자격",
+        "instructor": "김젬마",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리 타임라인(월 표기)",
+        "status": "개강 예정 · 공식 타임라인 6~8월(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/ex/t970/2026/1119/789456_indexfull.ds",
+        "quarter": "Q3",
+        "stage": "심화",
+        "recommended_period": "6~8월",
+        "planned": true
+       },
+       {
+        "id": "gjm_plan_q3_seonji_ganghwa",
+        "name": "선지 강화 [문학]·[독서]",
+        "short": "선지 강화 문학·독서",
+        "instructor": "김젬마",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리 타임라인(월 표기)",
+        "status": "개강 예정 · 공식 타임라인 6~9월(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/ex/t970/2026/1119/789456_indexfull.ds",
+        "quarter": "Q3",
+        "stage": "집중공략",
+        "recommended_period": "6~9월",
+        "planned": true
+       },
+       {
+        "id": "gjm_plan_q3_dune_suwon",
+        "name": "듄스트라다무스 [수능완성]",
+        "short": "듄스트라다무스 수능완성",
+        "instructor": "김젬마",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리 타임라인(월 표기)",
+        "status": "개강 예정 · 공식 타임라인 7~9월(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/ex/t970/2026/1119/789456_indexfull.ds",
+        "quarter": "Q3",
+        "stage": "수특/수완",
+        "recommended_period": "7~9월",
+        "planned": true
+       },
+       {
+        "id": "gjm_plan_q3_final5",
+        "name": "FINAL 5일 완성 [문학 패턴]·[독서 패턴]",
+        "short": "FINAL 5일 완성",
+        "instructor": "김젬마",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리 타임라인(월 표기)",
+        "status": "개강 예정 · 공식 타임라인 7~11월(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/ex/t970/2026/1119/789456_indexfull.ds",
+        "quarter": "Q4",
+        "stage": "파이널",
+        "recommended_period": "7~11월",
+        "planned": true
+       },
+       {
+        "id": "gjm_plan_q3_choejong_seonji",
+        "name": "최종 선지 둘 중 하나",
+        "short": "최종 선지 둘 중 하나",
+        "instructor": "김젬마",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리 타임라인(월 표기)",
+        "status": "개강 예정 · 공식 타임라인 7~11월(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/ex/t970/2026/1119/789456_indexfull.ds",
+        "quarter": "Q4",
+        "stage": "파이널",
+        "recommended_period": "7~11월",
+        "planned": true
+       },
+       {
+        "id": "gjm_plan_q3_igam_final",
+        "name": "[이감] FINAL 모의고사 해설 강의",
+        "short": "이감 FINAL 모의고사",
+        "instructor": "김젬마",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리 타임라인(월 표기)",
+        "status": "개강 예정 · 공식 타임라인 7~11월(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/ex/t970/2026/1119/789456_indexfull.ds",
+        "quarter": "Q4",
+        "stage": "모의고사",
+        "recommended_period": "7~11월",
         "planned": true
        },
        {
@@ -6746,16 +7149,393 @@
         "stage": "STEP 3·STEP 4",
         "recommended_period": "9~11월",
         "planned": true
+       },
+       {
+        "id": "kgh_2028_signal",
+        "name": "[2028][입문] 시그널",
+        "short": "시그널",
+        "instructor": "강주하",
+        "lectures_total": 14,
+        "avg_min": null,
+        "basis": "2028 공식",
+        "status": "2028 시즌 완강",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00060771",
+        "quarter": "Q1",
+        "stage": "기초 입문",
+        "recommended_period": "12월"
+       },
+       {
+        "id": "kgh_plan_q1_syndrome_dokseo",
+        "name": "[2028] 신드롬 독서",
+        "short": "신드롬 독서",
+        "instructor": "강주하",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리큘럼 TIME LINE(월 표기)",
+        "status": "개강 예정 · 공식 TIME LINE 1~3월(강수 미공개)",
+        "source_url": "https://m.mimacstudy.com/mobile/ex/t1109/2026/1208_2/811204_indexfull.ds",
+        "quarter": "Q1",
+        "stage": "개념 완성",
+        "recommended_period": "1~3월",
+        "planned": true
+       },
+       {
+        "id": "kgh_plan_q1_syndrome_munhak",
+        "name": "[2028] 신드롬 문학",
+        "short": "신드롬 문학",
+        "instructor": "강주하",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리큘럼 TIME LINE(월 표기)",
+        "status": "개강 예정 · 공식 TIME LINE 1~3월(강수 미공개)",
+        "source_url": "https://m.mimacstudy.com/mobile/ex/t1109/2026/1208_2/811204_indexfull.ds",
+        "quarter": "Q1",
+        "stage": "개념 완성",
+        "recommended_period": "1~3월",
+        "planned": true
+       },
+       {
+        "id": "kgh_plan_q1_syndrome_hwanon",
+        "name": "[2028] 신드롬 화법과 언어",
+        "short": "신드롬 화법과 언어",
+        "instructor": "강주하",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리큘럼 TIME LINE(월 표기)",
+        "status": "개강 예정 · 공식 TIME LINE 1~3월(강수 미공개)",
+        "source_url": "https://m.mimacstudy.com/mobile/ex/t1109/2026/1208_2/811204_indexfull.ds",
+        "quarter": "Q1",
+        "stage": "개념 완성",
+        "recommended_period": "1~3월",
+        "planned": true
+       },
+       {
+        "id": "kgh_plan_q2_focus_dokseo",
+        "name": "[2028] 포커스 독서",
+        "short": "포커스 독서",
+        "instructor": "강주하",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리큘럼 TIME LINE(월 표기)",
+        "status": "개강 예정 · 공식 TIME LINE 3~4월(강수 미공개)",
+        "source_url": "https://m.mimacstudy.com/mobile/ex/t1109/2026/1208_2/811204_indexfull.ds",
+        "quarter": "Q2",
+        "stage": "심화",
+        "recommended_period": "3~4월",
+        "planned": true
+       },
+       {
+        "id": "kgh_plan_q2_focus_munhak",
+        "name": "[2028] 포커스 문학",
+        "short": "포커스 문학",
+        "instructor": "강주하",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리큘럼 TIME LINE(월 표기)",
+        "status": "개강 예정 · 공식 TIME LINE 3~4월(강수 미공개)",
+        "source_url": "https://m.mimacstudy.com/mobile/ex/t1109/2026/1208_2/811204_indexfull.ds",
+        "quarter": "Q2",
+        "stage": "심화",
+        "recommended_period": "3~4월",
+        "planned": true
+       },
+       {
+        "id": "kgh_plan_q2_ebs_easy",
+        "name": "[2028] EBS-EASY",
+        "short": "EBS-EASY",
+        "instructor": "강주하",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리큘럼 TIME LINE(월 표기)",
+        "status": "개강 예정 · 공식 TIME LINE 3~7월(독학서·강의 미제공)",
+        "source_url": "https://m.mimacstudy.com/mobile/ex/t1109/2026/1208_2/811204_indexfull.ds",
+        "quarter": "Q2",
+        "stage": "연계(독학서)",
+        "recommended_period": "3~7월",
+        "planned": true
+       },
+       {
+        "id": "kgh_plan_q2_esink_dokseo",
+        "name": "[2028] E-싱크 독서",
+        "short": "E-싱크 독서",
+        "instructor": "강주하",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리큘럼 TIME LINE(월 표기)",
+        "status": "개강 예정 · 공식 TIME LINE 5~7월(강수 미공개)",
+        "source_url": "https://m.mimacstudy.com/mobile/ex/t1109/2026/1208_2/811204_indexfull.ds",
+        "quarter": "Q3",
+        "stage": "연계",
+        "recommended_period": "5~7월",
+        "planned": true
+       },
+       {
+        "id": "kgh_plan_q2_esink_munhak",
+        "name": "[2028] E-싱크 문학",
+        "short": "E-싱크 문학",
+        "instructor": "강주하",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리큘럼 TIME LINE(월 표기)",
+        "status": "개강 예정 · 공식 TIME LINE 5~7월(강수 미공개)",
+        "source_url": "https://m.mimacstudy.com/mobile/ex/t1109/2026/1208_2/811204_indexfull.ds",
+        "quarter": "Q3",
+        "stage": "연계",
+        "recommended_period": "5~7월",
+        "planned": true
+       },
+       {
+        "id": "kgh_plan_q3_highjacker",
+        "name": "[2028] 하이재커",
+        "short": "하이재커",
+        "instructor": "강주하",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리큘럼 TIME LINE(월 표기)",
+        "status": "개강 예정 · 공식 TIME LINE 8월(강수 미공개)",
+        "source_url": "https://m.mimacstudy.com/mobile/ex/t1109/2026/1208_2/811204_indexfull.ds",
+        "quarter": "Q3",
+        "stage": "압축특강",
+        "recommended_period": "8월",
+        "planned": true
+       },
+       {
+        "id": "kgh_plan_q4_peacemaker",
+        "name": "[2028] 피스 메이커",
+        "short": "피스 메이커",
+        "instructor": "강주하",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리큘럼 TIME LINE(월 표기)",
+        "status": "개강 예정 · 공식 TIME LINE 9~10월(강수 미공개)",
+        "source_url": "https://m.mimacstudy.com/mobile/ex/t1109/2026/1208_2/811204_indexfull.ds",
+        "quarter": "Q4",
+        "stage": "총정리",
+        "recommended_period": "9~10월",
+        "planned": true
+       },
+       {
+        "id": "kgh_plan_q4_mock",
+        "name": "[2028] 이감·상상 FINAL 모의고사 해설강의",
+        "short": "이감·상상 파이널 모의고사",
+        "instructor": "강주하",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 2028 커리큘럼 TIME LINE(월 표기)",
+        "status": "개강 예정 · 공식 TIME LINE 10~11월(강수 미공개)",
+        "source_url": "https://m.mimacstudy.com/mobile/ex/t1109/2026/1208_2/811204_indexfull.ds",
+        "quarter": "Q4",
+        "stage": "모의고사",
+        "recommended_period": "10~11월",
+        "planned": true
+       },
+       {
+        "id": "jseokmin_s0_munhak",
+        "name": "문학 개념의 정석",
+        "short": "문학 개념의 정석",
+        "instructor": "정석민",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리큘럼 다이어그램(월 표기)",
+        "status": "개강 예정 · 공식 연간 커리큘럼 Season 0 (12~1월)(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1034",
+        "quarter": "Q1",
+        "stage": "Season 0 (12~1월)",
+        "recommended_period": "12~1월",
+        "planned": true
+       },
+       {
+        "id": "jseokmin_s1_dokseo_b",
+        "name": "비문학 독해의 원리 B",
+        "short": "비문학 독해의 원리 B",
+        "instructor": "정석민",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리큘럼 다이어그램(월 표기)",
+        "status": "개강 예정 · 공식 연간 커리큘럼 Season 1 (1~3월)(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1034",
+        "quarter": "Q1",
+        "stage": "Season 1 (1~3월)",
+        "recommended_period": "1~3월",
+        "planned": true
+       },
+       {
+        "id": "jseokmin_s1_munhak_b",
+        "name": "문학 기출의 정석 B",
+        "short": "문학 기출의 정석 B",
+        "instructor": "정석민",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리큘럼 다이어그램(월 표기)",
+        "status": "개강 예정 · 공식 연간 커리큘럼 Season 1 (1~3월)(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1034",
+        "quarter": "Q1",
+        "stage": "Season 1 (1~3월)",
+        "recommended_period": "1~3월",
+        "planned": true
+       },
+       {
+        "id": "jseokmin_s1_munbeop",
+        "name": "문법의 이론과 유형",
+        "short": "문법의 이론과 유형",
+        "instructor": "정석민",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리큘럼 다이어그램(월 표기)",
+        "status": "개강 예정 · 공식 연간 커리큘럼 Season 1 (1~3월)(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1034",
+        "quarter": "Q1",
+        "stage": "Season 1 (1~3월)",
+        "recommended_period": "1~3월",
+        "planned": true
+       },
+       {
+        "id": "jseokmin_s2_dokseo_a",
+        "name": "비문학 독해의 원리 A",
+        "short": "비문학 독해의 원리 A",
+        "instructor": "정석민",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리큘럼 다이어그램(월 표기)",
+        "status": "개강 예정 · 공식 연간 커리큘럼 Season 2 (3~5월)(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1034",
+        "quarter": "Q2",
+        "stage": "Season 2 (3~5월)",
+        "recommended_period": "3~5월",
+        "planned": true
+       },
+       {
+        "id": "jseokmin_s2_munhak_a",
+        "name": "문학 기출의 정석 A",
+        "short": "문학 기출의 정석 A",
+        "instructor": "정석민",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리큘럼 다이어그램(월 표기)",
+        "status": "개강 예정 · 공식 연간 커리큘럼 Season 2 (3~5월)(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1034",
+        "quarter": "Q2",
+        "stage": "Season 2 (3~5월)",
+        "recommended_period": "3~5월",
+        "planned": true
+       },
+       {
+        "id": "jseokmin_ebs_maene1",
+        "name": "매E네 시즌1",
+        "short": "매E네 시즌1",
+        "instructor": "정석민",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리큘럼 다이어그램(월 표기)",
+        "status": "개강 예정 · 공식 연간 커리큘럼 연계 학습 (3~10월)(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1034",
+        "quarter": "Q2",
+        "stage": "연계 학습 (3~10월)",
+        "recommended_period": "3~10월",
+        "planned": true
+       },
+       {
+        "id": "jseokmin_ebs_maene2",
+        "name": "매E네 시즌2",
+        "short": "매E네 시즌2",
+        "instructor": "정석민",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리큘럼 다이어그램(월 표기)",
+        "status": "개강 예정 · 공식 연간 커리큘럼 연계 학습 (3~10월)(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1034",
+        "quarter": "Q2",
+        "stage": "연계 학습 (3~10월)",
+        "recommended_period": "3~10월",
+        "planned": true
+       },
+       {
+        "id": "jseokmin_ebs_maene3",
+        "name": "매E네 시즌3",
+        "short": "매E네 시즌3",
+        "instructor": "정석민",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리큘럼 다이어그램(월 표기)",
+        "status": "개강 예정 · 공식 연간 커리큘럼 연계 학습 (3~10월)(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1034",
+        "quarter": "Q2",
+        "stage": "연계 학습 (3~10월)",
+        "recommended_period": "3~10월",
+        "planned": true
+       },
+       {
+        "id": "jseokmin_s3_dokseo",
+        "name": "비문학 원리와 실전",
+        "short": "비문학 원리와 실전",
+        "instructor": "정석민",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리큘럼 다이어그램(월 표기)",
+        "status": "개강 예정 · 공식 연간 커리큘럼 Season 3 (5~7월)(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1034",
+        "quarter": "Q3",
+        "stage": "Season 3 (5~7월)",
+        "recommended_period": "5~7월",
+        "planned": true
+       },
+       {
+        "id": "jseokmin_s3_munhak",
+        "name": "문학 상황추론",
+        "short": "문학 상황추론",
+        "instructor": "정석민",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리큘럼 다이어그램(월 표기)",
+        "status": "개강 예정 · 공식 연간 커리큘럼 Season 3 (5~7월)(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1034",
+        "quarter": "Q3",
+        "stage": "Season 3 (5~7월)",
+        "recommended_period": "5~7월",
+        "planned": true
+       },
+       {
+        "id": "jseokmin_s4_dokseo",
+        "name": "비문학 실전의 독해",
+        "short": "비문학 실전의 독해",
+        "instructor": "정석민",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리큘럼 다이어그램(월 표기)",
+        "status": "개강 예정 · 공식 연간 커리큘럼 Season 4 (7~10월)(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1034",
+        "quarter": "Q3",
+        "stage": "Season 4 (7~10월)",
+        "recommended_period": "7~10월",
+        "planned": true
+       },
+       {
+        "id": "jseokmin_s4_munhak",
+        "name": "문학 실전의 정석",
+        "short": "문학 실전의 정석",
+        "instructor": "정석민",
+        "lectures_total": null,
+        "avg_min": null,
+        "basis": "공식 연간 커리큘럼 다이어그램(월 표기)",
+        "status": "개강 예정 · 공식 연간 커리큘럼 Season 4 (7~10월)(강수 미공개)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1034",
+        "quarter": "Q3",
+        "stage": "Season 4 (7~10월)",
+        "recommended_period": "7~10월",
+        "planned": true
        }
       ],
       "annual_curricula": {
        "김승리": {
-        "source": "공식 연간 커리큘럼 표 (대성마이맥)",
+        "source": "공식 연간 커리큘럼 표 + 2028 THE VIC EDITION 교재 입고 일정 (대성마이맥)",
         "source_url": "https://m.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=925",
-        "checked": "2026-12-23",
+        "schedule_url": "https://www.mimacstudy.com/ex/t925/2026/1123/557875_indexfull.ds",
+        "checked": "2026-12-24",
         "tables": [
-         "2028 연간커리큘럼"
-        ]
+         "2028 연간커리큘럼",
+         "2028 THE VIC EDITION 교재 패스 교재 입고 일정"
+        ],
+        "timing_basis": "2028 교재 입고 일정: Origin 12/9 · Frame(화언·독작·문학) 12월 말 · T.1.M 3월 초 · KBS/EB-Schema [수특] 3월 중순~4월 중순 · 결격사유·실모/이감 시즌1 4월 말 · [수완] 7월 중순 · 실모/이감 시즌2 8월 초"
        },
        "홍지운": {
         "source": "공식 연간 커리큘럼 표 (대성마이맥)",
@@ -6764,6 +7544,47 @@
         "tables": [
          "구원의 커리큘럼"
         ]
+       },
+       "유대종": {
+        "source": "공식 연간 커리큘럼 다이어그램 + 상반기 강의 출시일정 (대성마이맥)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1028",
+        "schedule_url": "https://www.mimacstudy.com/ex/t1028/2026/1119/215797_indexfull.ds",
+        "checked": "2026-12-24",
+        "tables": [
+         "2028 Curriculum (STEP 0~4.0·주간지)",
+         "상반기 강의 출시일정"
+        ],
+        "timing_basis": "공식 상반기 일정: STEP 1 인셉션·언어 총론 12월 중순 · 주간지 데일리 유대종 12월 말 · STEP 2 스코프 파노라마 2월 초. 2028 개념 ALL 교재 배송: 국치독 즉시 · 인셉션 12월(독서 1월) · 총론 12월 · 화법/작문 총론 2월. STEP 3~4.0(연계·진또배기·유대종의 미) 월 미공개 → STEP 순서로 배치"
+       },
+       "김젬마": {
+        "source": "공식 2028 \"수능 국어는 패턴\" 커리큘럼 타임라인 + 2028 봄봄 교재 출시 안내 (대성마이맥)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=970",
+        "schedule_url": "https://www.mimacstudy.com/mobile/ex/t970/2026/1119/789456_indexfull.ds",
+        "checked": "2026-12-24",
+        "tables": [
+         "2028 '수능 국어는 패턴' 커리큘럼 타임라인(월 표기)",
+         "2028 봄봄 교재 출시 안내"
+        ],
+        "timing_basis": "공식 타임라인: 쉬바국 12~1월 · 봄봄 개념 12~3월 · 문학/독서 강화 2~5월 · 별 헤는 밤 3~6월 · 선지의 자격 6~8월 · 선지 강화 6~9월 · FINAL 5일 완성·최종 선지·이감 FINAL 7~11월 · 듄스트라다무스 고전·현대 3~9월·수능완성 7~9월 · 이감 신유형 12~1월. 봄봄 교재: 문학 11월 말 · 독서와 작문/화법과 언어 12월 중"
+       },
+       "강주하": {
+        "source": "공식 2028 커리큘럼 TIME LINE (대성마이맥)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1109",
+        "schedule_url": "https://m.mimacstudy.com/mobile/ex/t1109/2026/1208_2/811204_indexfull.ds",
+        "checked": "2026-12-24",
+        "tables": [
+         "2028 커리큘럼 출시 TIME LINE (월 표기)"
+        ],
+        "timing_basis": "공식 TIME LINE: 시그널 12월 · 신드롬 1~3월 · 포커스 3~4월 · E-싱크 5~7월 · EBS EASY 3~7월 · 하이재커 8월 · 피스메이커 9~10월 · 이감/상상 파이널 모의고사 10~11월"
+       },
+       "정석민": {
+        "source": "공식 정석국어 연간 커리큘럼 다이어그램 (대성마이맥)",
+        "source_url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1034",
+        "checked": "2026-12-24",
+        "tables": [
+         "정석국어 연간 커리큘럼 (Season 0~4·연계 학습 월 표기)"
+        ],
+        "timing_basis": "공식 다이어그램 월 표기: Season 0 (12~1월) → Season 1 (1~3월) → Season 2 (3~5월) → Season 3 (5~7월) → Season 4 (7~10월) · 연계 학습 (3~10월). 강좌별 상세 강수 미공개"
        }
       }
      },
@@ -6792,18 +7613,26 @@
       },
       "2": {
        "style": "course",
-       "label": "김승리 올오카 Origin → Frame → T.1.M → 파이널",
+       "label": "김승리 올오카 Origin → Frame → T.1.M → 결격사유 → 아수라일지라도",
        "quarters": {
         "Q1": [
-         "kmr_2028_origin"
-        ],
-        "Q2": [
+         "kmr_2028_origin",
          "kmr_2027_predator_dokseo",
          "kmr_2027_predator_munhak",
-         "kmr_2027_t1m"
+         "kmr_plan_q1_frame_hwa"
         ],
-        "Q3": [],
-        "Q4": []
+        "Q2": [
+         "kmr_2027_t1m",
+         "kmr_plan_q2_kbs_suteuk"
+        ],
+        "Q3": [
+         "kmr_plan_q3",
+         "kmr_plan_q3_kbs_suwan"
+        ],
+        "Q4": [
+         "kmr_plan_q4",
+         "kmr_plan_q4_2"
+        ]
        }
       },
       "34": {
@@ -6814,15 +7643,22 @@
          "hji_2028_guwon_munhae",
          "hji_2028_guwon_munhak",
          "hji_2028_guwon_eonae",
-         "kmr_2028_origin"
+         "kmr_2028_origin",
+         "kmr_2027_predator_dokseo",
+         "kmr_2027_predator_munhak"
         ],
         "Q2": [
-         "kmr_2027_predator_dokseo",
-         "kmr_2027_predator_munhak",
-         "kmr_2027_t1m"
+         "kmr_2027_t1m",
+         "kmr_plan_q2_kbs_suteuk"
         ],
-        "Q3": [],
-        "Q4": []
+        "Q3": [
+         "kmr_plan_q3",
+         "kmr_plan_q3_kbs_suwan"
+        ],
+        "Q4": [
+         "kmr_plan_q4",
+         "kmr_plan_q4_2"
+        ]
        }
       },
       "low": {
@@ -6833,14 +7669,19 @@
          "hji_2028_guwon_munhae",
          "hji_2028_guwon_munhak",
          "hji_2028_guwon_eonae",
-         "kmr_2028_origin"
-        ],
-        "Q2": [
+         "kmr_2028_origin",
          "kmr_2027_predator_munhak",
          "kmr_2027_predator_dokseo"
         ],
-        "Q3": [],
-        "Q4": []
+        "Q2": [
+         "kmr_plan_q2_kbs_suteuk"
+        ],
+        "Q3": [
+         "kmr_plan_q3_kbs_suwan"
+        ],
+        "Q4": [
+         "kmr_plan_q4"
+        ]
        }
       },
       "unknown": {
@@ -6851,14 +7692,19 @@
          "hji_2028_guwon_munhae",
          "hji_2028_guwon_munhak",
          "hji_2028_guwon_eonae",
-         "kmr_2028_origin"
-        ],
-        "Q2": [
+         "kmr_2028_origin",
          "kmr_2027_predator_munhak",
          "kmr_2027_predator_dokseo"
         ],
-        "Q3": [],
-        "Q4": []
+        "Q2": [
+         "kmr_plan_q2_kbs_suteuk"
+        ],
+        "Q3": [
+         "kmr_plan_q3_kbs_suwan"
+        ],
+        "Q4": [
+         "kmr_plan_q4"
+        ]
        }
       }
      }
@@ -7899,20 +8745,6 @@
         "recommended_period": "12~2월"
        },
        {
-        "id": "kbf_sb_mi",
-        "name": "[진로선택] Starting Block 미적분Ⅱ (2027ver.)",
-        "short": "Starting Block 미적분Ⅱ",
-        "instructor": "김범준",
-        "lectures_total": 45,
-        "avg_min": null,
-        "basis": "2027 시즌 공식",
-        "status": "2027 시즌 완강 · 2028 시즌 강좌는 공식 페이지 확인 필요",
-        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00057359",
-        "quarter": "Q1",
-        "stage": "실전 개념",
-        "recommended_period": "12~2월"
-       },
-       {
         "id": "kbf_sb_hw",
         "name": "[15개정] Starting Block 확률과 통계",
         "short": "Starting Block 확률과통계",
@@ -7955,20 +8787,6 @@
         "recommended_period": "3~5월"
        },
        {
-        "id": "kbf_ka_mi",
-        "name": "[진로선택] KICE Anatomy 미적분Ⅱ (2027ver.)",
-        "short": "KICE Anatomy 미적분Ⅱ",
-        "instructor": "김범준",
-        "lectures_total": 40,
-        "avg_min": null,
-        "basis": "2027 시즌 공식",
-        "status": "2027 시즌 완강 · 2028 시즌 강좌는 공식 페이지 확인 필요",
-        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00057366",
-        "quarter": "Q2",
-        "stage": "기출 분석",
-        "recommended_period": "3~5월"
-       },
-       {
         "id": "kbf_ka_hw",
         "name": "[15개정] KICE Anatomy 확률과 통계",
         "short": "KICE Anatomy 확률과통계",
@@ -8006,20 +8824,6 @@
         "basis": "2027 시즌 공식",
         "status": "2027 시즌 완강 · 2028 시즌 강좌는 공식 페이지 확인 필요",
         "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00059663",
-        "quarter": "Q3",
-        "stage": "문제풀이",
-        "recommended_period": "6~8월"
-       },
-       {
-        "id": "kbf_th_mi",
-        "name": "[진로선택] The Hurdling 미적분Ⅱ (2027ver.)",
-        "short": "The Hurdling 미적분Ⅱ",
-        "instructor": "김범준",
-        "lectures_total": 22,
-        "avg_min": null,
-        "basis": "2027 시즌 공식",
-        "status": "2027 시즌 완강 · 2028 시즌 강좌는 공식 페이지 확인 필요",
-        "source_url": "https://m.mimacstudy.com/mobile/tcher/lctrHomeMain.ds?pid=PL00059664",
         "quarter": "Q3",
         "stage": "문제풀이",
         "recommended_period": "6~8월"
@@ -15648,6 +16452,69 @@
    "url": "https://magazine.hankyung.com/job-joy/article/202503116476d",
    "date": "2025-03-11",
    "used_for": "내신 3주 전~1주 전 전략, 시험 시간표 대칭 배치, D-3 이후 새 내용 금지"
+  },
+  {
+   "id": "mimac_ksr_schedule_2028",
+   "type": "platform",
+   "org": "대성마이맥",
+   "title": "2028 THE VIC EDITION 교재 패스 교재 입고 일정 (김승리)",
+   "url": "https://www.mimacstudy.com/ex/t925/2026/1123/557875_indexfull.ds",
+   "date": "2026-11-23",
+   "used_for": "김승리 2028 출시일: Origin 12/9 · Frame(화언·독작·문학) 12월 말 · T.1.M 3월 초 · KBS/EB-Schema [수특] 3월 중순~4월 중순 · 결격사유·실모/이감 시즌1 4월 말 · [수완] 7월 중순 · 실모/이감 시즌2 8월 초"
+  },
+  {
+   "id": "mimac_ydj_2028",
+   "type": "platform",
+   "org": "대성마이맥",
+   "title": "2028 수능 국어, 치열하게 독하게 — 오늘부터! 유대종! (2028 커리큘럼·상반기 강의 출시일정)",
+   "url": "https://www.mimacstudy.com/ex/t1028/2026/1119/215797_indexfull.ds",
+   "date": "2026-11-19",
+   "used_for": "유대종 2028: STEP 0 국치독 → STEP 1 인셉션·총론 → STEP 2 스코프 파노라마 → STEP 3 O.V.S·E-뮨 → STEP 3.5 진또배기 → STEP 4.0 유대종의 미. 상반기 출시: STEP 1 12월 중순·주간지 12월 말·STEP 2 2월 초"
+  },
+  {
+   "id": "mimac_ydj_concept_2028",
+   "type": "platform",
+   "org": "대성마이맥",
+   "title": "2028 유대종 개념 ALL 교재 배송 일정 (국치독·인셉션·총론)",
+   "url": "https://m.mimacstudy.com/mobile/ex/t1028/2026/1123/111664_indexfull.ds",
+   "date": "2026-11-23",
+   "used_for": "국치독 즉시 배송 · 인셉션 문학/문학개념어 12월·독서 1월 · 총론 12월 · 화법·작문 총론 2월"
+  },
+  {
+   "id": "mimac_gjm_2028",
+   "type": "platform",
+   "org": "대성마이맥",
+   "title": "2028 김젬마 \"수능 국어는 패턴\" 연간 커리큘럼 타임라인",
+   "url": "https://www.mimacstudy.com/mobile/ex/t970/2026/1119/789456_indexfull.ds",
+   "date": "2026-11-19",
+   "used_for": "김젬마 2028 타임라인(월): 쉬바국 12~1월 · 봄봄 12~3월 · 강화 2~5월 · 별 헤는 밤 3~6월 · 선지의 자격 6~8월 · 선지 강화 6~9월 · FINAL 5일 완성·최종 선지·이감 FINAL 7~11월 · 듄스트라다무스 3~9월/7~9월 · 이감 신유형 12~1월"
+  },
+  {
+   "id": "mimac_gjm_bb_2028",
+   "type": "platform",
+   "org": "대성마이맥",
+   "title": "2028 봄봄 개념 기출의 패턴 교재 출시 안내 (김젬마)",
+   "url": "https://www.mimacstudy.com/ex/t970/2026/1119_2/590095_indexfull.ds",
+   "date": "2026-11-19",
+   "used_for": "봄봄 개념 교재: 문학 패턴 11월 말 · 독서와 작문 패턴 12월 중 · 화법과 언어 패턴 12월 중"
+  },
+  {
+   "id": "mimac_kgh_2028",
+   "type": "platform",
+   "org": "대성마이맥",
+   "title": "2028 강주하 커리큘럼 출시 TIME LINE",
+   "url": "https://m.mimacstudy.com/mobile/ex/t1109/2026/1208_2/811204_indexfull.ds",
+   "date": "2026-12-08",
+   "used_for": "강주하 2028 TIME LINE(월): 시그널 12월 · 신드롬 1~3월 · 포커스 3~4월 · E-싱크 5~7월 · EBS EASY 3~7월 · 하이재커 8월 · 피스메이커 9~10월 · 이감/상상 파이널 모의고사 10~11월"
+  },
+  {
+   "id": "mimac_jsm_curri_2028",
+   "type": "platform",
+   "org": "대성마이맥",
+   "title": "정석국어 연간 커리큘럼 (정석민 — Season 0~4·연계 학습 월 표기)",
+   "url": "https://www.mimacstudy.com/mobile/tcher/home/tcherCurriContents.ds?relm=01&tcd=1034",
+   "date": "2026-12-24",
+   "used_for": "정석민 2028: Season 0 12~1월 · Season 1 1~3월 · Season 2 3~5월 · Season 3 5~7월 · Season 4 7~10월 · 연계 학습(매E네) 3~10월"
   }
  ],
  "subject_insights": {
