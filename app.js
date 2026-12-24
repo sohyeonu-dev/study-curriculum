@@ -224,11 +224,65 @@
   ];
   const VACATION_PHASES = ['Q1_12월', 'Q1_1-2월', 'Q3_7-8월'];
 
+  /* =========================================================
+     v15 — 향후 로그인 / 유료 전환 게이트 스위치 (지금은 OFF)
+     나중에 ACCESS_GATE_CONFIG.enabled = true 로 바꾸면
+     guardRoute(view) 가 requireAuthFor 화면(플래너·모고)에서
+     renderAccessGateModal() 을 띄우고 진입을 막는다.
+     진단('input')은 항상 무료로 열려 있다.
+     ========================================================= */
+  const ACCESS_GATE_CONFIG = {
+    enabled: false,                       // ← 나중에 true 로 바꾸면 즉시 활성화
+    requireAuthFor: ['weekly', 'mock'],   // 진단('input')은 무료 오픈, 플래너/모고만 게이트
+    paywallEnabled: false,                // 유료 전환 결제 연결 시 true
+    loginModalTitle: '로그인이 필요해요',
+    loginModalDesc: '진단은 무료로 볼 수 있어요. 플래너와 모고 기록은 로그인 후 1년 내내 이어서 관리할 수 있어요.',
+    ctaLabel: '로그인하고 이어서 관리하기',
+    freeNote: '진단은 로그인 없이 무료예요.'
+  };
+  function accessGateNeeded(view) {
+    return !!(ACCESS_GATE_CONFIG.enabled && ACCESS_GATE_CONFIG.requireAuthFor.indexOf(view) >= 0);
+  }
+  function guardRoute(view) {
+    if (!accessGateNeeded(view)) return true;
+    renderAccessGateModal(view);
+    return false;
+  }
+  function accessGateHTML(view) {
+    const why = view === 'weekly'
+      ? '플래너는 로그인 후 1년 내내 오늘 체크리스트·밀린 일정을 이어서 관리할 수 있어요.'
+      : '모고 관리 기록은 로그인 후 계속 쌓아 두고 추이를 볼 수 있어요.';
+    return `<div class="gate-modal-back" data-testid="access-gate-back" role="dialog" aria-modal="true" aria-label="${esc(ACCESS_GATE_CONFIG.loginModalTitle)}">
+      <div class="gate-modal" data-testid="access-gate-modal">
+        <span class="gate-ico">${I.lock}</span>
+        <div class="gate-title" data-testid="gate-title">${esc(ACCESS_GATE_CONFIG.loginModalTitle)}</div>
+        <p class="gate-desc" data-testid="gate-desc">${esc(ACCESS_GATE_CONFIG.loginModalDesc)}<br>${esc(why)}</p>
+        <div class="gate-actions">
+          <button type="button" class="btn btn-primary" data-action="gate-login" data-testid="gate-login">${esc(ACCESS_GATE_CONFIG.ctaLabel)}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="gate-free" data-testid="gate-free">${esc(ACCESS_GATE_CONFIG.freeNote)} — 진단으로</button>
+        </div>
+        <div class="gate-foot">지금은 준비만 된 화면이에요 · ACCESS_GATE_CONFIG.enabled = ${ACCESS_GATE_CONFIG.enabled ? 'true' : 'false'}</div>
+      </div>
+    </div>`;
+  }
+  function renderAccessGateModal(view) {
+    if ($('#access-gate-modal')) return;
+    const div = document.createElement('div');
+    div.id = 'access-gate-modal';
+    div.innerHTML = accessGateHTML(view);
+    document.body.appendChild(div);
+  }
+  function closeAccessGateModal() {
+    const el = $('#access-gate-modal');
+    if (el) el.remove();
+  }
+
   const DEFAULT_FORM = {
     track: 'csat', naesinDur: '4weeks', grade: 'high2', platforms: ['megastudy'],
     grades: { korean: 1, math: 3, english: 4, social: 5, science: 3 },
     strong: [], weak: [], weekdayHours: 10, weekendHours: 10, academyDays: [],
-    selectedTeachers: {}, selectedPlatformTrack: {}
+    selectedTeachers: {}, selectedPlatformTrack: {},
+    customAlloc: null, startQuarter: null
   };
 
   /* 예시 프리셋 — 제목·path·expected_hours는 DB.ui_flow.example_presets, 폼 값은 여기 매핑 */
@@ -386,7 +440,8 @@
     bandView: null, day: null, paidPreview: false, sourcesOpen: {},
     stepIdx: 0, stepDir: null, flowDone: false, summaryEnter: false,
     dayPicked: false, dayStamp: null, deckPos: {}, adminSel: null, adminTab: 'dash',
-    lastCalendarDay: null, weekManual: false
+    lastCalendarDay: null, weekManual: false,
+    mockAdjust: null, mockFilter: 'math'
   };
 
   let DB = null;
@@ -439,7 +494,7 @@
   function gradeText(subject, raw) { const n = Number(raw); if (!n) return '모름/노베'; return subject === 'english' ? `영어 ${n}등급` : `${n}등급`; }
   function subjShortGrade(raw) { const n = Number(raw); return n ? `${n}` : '?'; }
   function clampHour(v, max, dflt) {
-    const n = Math.round(Number(v));
+    const n = Math.round(Number(v) * 2) / 2; // v15: 0.5시간 단위
     if (!isFinite(n)) return dflt;
     return Math.max(0, Math.min(max, n));
   }
@@ -2553,6 +2608,7 @@
         weekIdx: state.weekIdx, naesinWeekIdx: state.naesinWeekIdx,
         lastCalendarDay: state.lastCalendarDay, weekManual: !!state.weekManual,
         stepIdx: state.stepIdx, flowDone: state.flowDone, autoCarry: state.autoCarry !== false,
+        mockAdjust: state.mockAdjust || null,
         view: state.view === 'analyzing' ? 'steps' : state.view
       }));
     } catch (e) { /* 저장 막혀도 화면은 돌아감 */ }
@@ -2588,6 +2644,23 @@
         SUBJ_KEYS.forEach((k) => { if (st[k]) { const sp = parseTeacherKey(st[k]); loaded.selectedPlatformTrack[k] = sp; } });
         loaded.weekdayHours = clampHour(loaded.weekdayHours, HOURS_MAX.weekday, 10);
         loaded.weekendHours = clampHour(loaded.weekendHours, HOURS_MAX.weekend, 10);
+        // v15: 과목별 직접 시간 조절(슬라이더/토글) 저장값
+        const ca = {};
+        if (orig.customAlloc && typeof orig.customAlloc === 'object') {
+          Object.keys(orig.customAlloc).forEach((pk) => {
+            const c = orig.customAlloc[pk];
+            if (!c || typeof c !== 'object' || !c.v) return;
+            const v = {};
+            ['korean', 'math', 'english', 'inquiry'].forEach((k) => {
+              const n = Number(c.v[k]);
+              v[k] = isFinite(n) ? Math.max(0, Math.min(12, Math.round(n * 2) / 2)) : 0;
+            });
+            const off = Array.isArray(c.off) ? c.off.filter((k) => ['korean', 'math', 'english', 'inquiry'].indexOf(k) >= 0) : [];
+            ca[pk] = { v, off };
+          });
+        }
+        loaded.customAlloc = Object.keys(ca).length ? ca : null;
+        loaded.startQuarter = (typeof orig.startQuarter === 'string' && ['Q1', 'Q2', 'Q3', 'Q4'].indexOf(orig.startQuarter) >= 0) ? orig.startQuarter : null;
         // v7 — 입력 화면은 수능 1년 고정: 저장된 내신 상태는 수능으로 강제
         loaded.track = 'csat';
         loaded.naesinDur = '4weeks';
@@ -2605,12 +2678,14 @@
       if (typeof s.weekManual === 'boolean') state.weekManual = s.weekManual;
       if (typeof s.flowDone === 'boolean') state.flowDone = s.flowDone;
       if (typeof s.autoCarry === 'boolean') state.autoCarry = s.autoCarry;
+      if (s.mockAdjust && typeof s.mockAdjust === 'object' && s.mockAdjust.active) state.mockAdjust = s.mockAdjust;
       if (typeof s.stepIdx === 'number') state.stepIdx = Math.max(0, Math.min(STEP_COUNT - 1, s.stepIdx));
       // 저장된 상태 재방문: 이미 분석을 마친 화면(스텝·로드맵·주간)·플래너(주간·로드맵)이면 그 화면으로 돌아온다
       if (typeof s.view === 'string' && (s.flowDone ? ['steps', 'roadmap', 'weekly'] : ['roadmap', 'weekly']).indexOf(s.view) >= 0) { state.view = s.view; state.savedView = s.view; }
       else if (s.flowDone && s.view === 'platform') { state.view = 'steps'; state.savedView = 'steps'; }
       else if (s.view === 'home') state.view = 'home';
       else if (s.view === 'input') state.view = 'input';
+      else if (s.view === 'mock') state.view = 'mock';
     } catch (e) { /* 무시 */ }
   }
   function $quarterById(id) { return DB.csat_year_roadmap.quarters.find((q) => q.id === id); }
@@ -2630,10 +2705,11 @@
     try { localStorage.setItem('curri_progress_v1', JSON.stringify(progressStore)); } catch (e) { /* ignore */ }
   }
   function getProgress(key) {
-    if (!progressStore[key]) progressStore[key] = { checked: {}, mark: {}, movedOut: {}, extras: {}, carry: [] };
+    if (!progressStore[key]) progressStore[key] = { checked: {}, mark: {}, partial: {}, movedOut: {}, extras: {}, carry: [] };
     const p = progressStore[key];
     if (!p.checked) p.checked = {};
     if (!p.mark) p.mark = {};
+    if (!p.partial) p.partial = {};
     // v7 마이그레이션: 기존 p.checked[id] → p.mark[id]='done'
     Object.keys(p.checked).forEach((id) => { if (p.checked[id] && !p.mark[id]) p.mark[id] = 'done'; });
     if (!p.movedOut) p.movedOut = {};
@@ -2711,7 +2787,7 @@
        넘치면 가장 강한 과목부터 −0.5h. 하한선 국 1.0h · 수 1.5h · 영 0.5h · 탐 0.5h.
      - 탐구 배분: 1:1 → 한쪽이 낮으면 6:4 / 약점 지정 시 7:8 (탐구 1.0h 이하면 격일 로테이션)
      ========================================================= */
-  function computeAllocation(phaseKey, form) {
+  function computeAllocationAuto(phaseKey, form) {
     const rule = DB.subject_allocation_rules;
     const base = rule.baseline_by_phase.find((p) => p.phase === phaseKey) || rule.baseline_by_phase[0];
     const vacation = VACATION_PHASES.includes(base.phase);
@@ -2834,6 +2910,149 @@
       delta, upLog, downLog, floored, steps, splitNote,
       share: Math.round((v.korean + v.math) / total * 100)
     };
+  }
+
+  /* =========================================================
+     v15 — 토글/슬라이더 직접 시간 배분 (form.customAlloc[phaseKey])
+     - 값이 없으면 기존 자동 배분(computeAllocationAuto) 그대로.
+     - 있으면 {v:{korean,math,english,inquiry}, off:[...]} 로 덮어쓴다.
+     - '추천 배분으로 자동 맞춤' → customAlloc[phaseKey] 삭제.
+     ========================================================= */
+  const ALLOC_KEYS = ['korean', 'math', 'english', 'inquiry'];
+  const ALLOC_GROUP_META = {
+    korean: { name: '국어', color: '#2563EB' },
+    math: { name: '수학', color: '#7C3AED' },
+    english: { name: '영어', color: '#0EA5E9' },
+    inquiry: { name: '탐구', color: '#10B981' }
+  };
+  function applyCustomAlloc(auto, custom) {
+    const off = (custom && custom.off) || [];
+    const v = {};
+    ALLOC_KEYS.forEach((k) => {
+      const on = off.indexOf(k) < 0;
+      const raw = custom && custom.v ? Number(custom.v[k]) : NaN;
+      if (!on) { v[k] = 0; return; }
+      const n = (isFinite(raw) && raw > 0) ? raw : auto.v[k];
+      v[k] = Math.max(0.5, round1(n));
+    });
+    const total = round1(ALLOC_KEYS.reduce((a, k) => a + v[k], 0));
+    if (total <= 0) return auto;
+    const inq = v.inquiry;
+    let social = 0, science = 0;
+    if (inq > 0) {
+      if (auto.inquiry > 0) { social = round1(inq * auto.social / auto.inquiry); science = round1(inq - social); }
+      else { social = round1(inq / 2); science = round1(inq - social); }
+    }
+    const share = Math.round((v.korean + v.math) / total * 100);
+    const offTxt = off.length ? ` · ${off.map((k) => ALLOC_GROUP_META[k].name).join('·')} 끔` : '';
+    const steps = auto.steps.concat([{
+      text: `v15 직접 조절: 국어 ${fmt1(v.korean)} · 수학 ${fmt1(v.math)} · 영어 ${fmt1(v.english)} · 탐구 ${fmt1(v.inquiry)} = 합계 ${fmt1(total)}h${offTxt}`, hi: true
+    }]);
+    return Object.assign({}, auto, { v, social, science, inquiry: inq, total, share, steps, custom: true, off: off.slice() });
+  }
+  function computeAllocation(phaseKey, form) {
+    const auto = computeAllocationAuto(phaseKey, form);
+    if (!form || !form.customAlloc) return auto;
+    const custom = form.customAlloc[phaseKey];
+    if (!custom) return auto;
+    return applyCustomAlloc(auto, custom);
+  }
+  function allocEnsureCustom(phaseKey) {
+    const f = state.form;
+    if (!f.customAlloc) f.customAlloc = {};
+    if (!f.customAlloc[phaseKey]) {
+      const cur = computeAllocation(phaseKey, f);
+      const v = {};
+      const off = [];
+      ALLOC_KEYS.forEach((k) => {
+        if (cur.v[k] > 0) v[k] = cur.v[k]; else { v[k] = 0.5; off.push(k); }
+      });
+      f.customAlloc[phaseKey] = { v, off };
+    }
+    return f.customAlloc[phaseKey];
+  }
+  function allocSlidersHTML(phaseKey) {
+    const f = state.form;
+    const cur = computeAllocation(phaseKey, f);
+    const custom = f.customAlloc && f.customAlloc[phaseKey];
+    const off = custom ? (custom.off || []) : [];
+    const maxAvail = Number(f.weekdayHours) || 10;
+    const maxSubj = Math.max(6, Math.min(12, Math.ceil(maxAvail)));
+    const rows = ALLOC_KEYS.map((k) => {
+      const meta = ALLOC_GROUP_META[k];
+      const isOff = off.indexOf(k) >= 0 || !(cur.v[k] > 0);
+      const val = isOff ? ((custom && custom.v && custom.v[k]) ? custom.v[k] : 0.5) : cur.v[k];
+      const pct = Math.max(0, Math.min(100, Math.round((val - 0.5) / (maxSubj - 0.5) * 100)));
+      const sharePct = cur.total > 0 ? Math.round(cur.v[k] / cur.total * 100) : 0;
+      return `<div class="asl-row ${isOff ? 'off' : ''}" data-subj-row="${k}" data-testid="alloc-row-${k}">
+        <div class="asl-head">
+          <span class="asl-name"><i class="asl-dot" style="background:${meta.color}"></i>${meta.name}<small data-share="${k}">${sharePct}%</small></span>
+          <span class="asl-val"><b data-alloc-val="${k}" data-testid="alloc-val-${k}">${fmt1(isOff ? 0 : cur.v[k])}</b>h</span>
+          <button type="button" class="switch asl-sw ${isOff ? '' : 'on'}" role="switch" aria-checked="${!isOff}" data-action="alloc-toggle" data-subj="${k}" data-phase="${esc(phaseKey)}" data-testid="alloc-toggle-${k}" aria-label="${meta.name} 하루 시간 켜기 끄기"><span class="asl-sw-knob"></span></button>
+        </div>
+        <input type="range" class="asl-range${isOff ? ' is-off' : ''}" min="0.5" max="${maxSubj}" step="0.5" value="${val}" data-action="alloc-slider" data-subj="${k}" data-phase="${esc(phaseKey)}" data-testid="alloc-slider-${k}" aria-label="${meta.name} 하루 시간 — 0.5시간 단위" ${isOff ? 'disabled' : ''} style="--c:${meta.color};--pct:${pct}%">
+      </div>`;
+    }).join('');
+    const totalPct = Math.max(0, Math.min(100, Math.round(cur.total / Math.max(1, maxAvail) * 100)));
+    const over = cur.total > maxAvail + 1e-9;
+    return `<div class="asl-wrap" data-testid="alloc-sliders" data-alloc-phase="${esc(phaseKey)}">
+      <div class="asl-gauge" data-testid="alloc-gauge">
+        <div class="asl-gauge-head">
+          <span class="asg-k">하루 총합</span>
+          <b class="asg-total" data-testid="alloc-gauge-total">${fmt1(cur.total)}h</b>
+          <span class="asg-cap">/ 가능 ${fmtN(maxAvail)}h</span>
+          <span class="asg-fit ${over ? 'over' : 'ok'}" data-testid="alloc-gauge-fit">${over ? `+${fmt1(cur.total - maxAvail)}h 초과` : '가능 시간 안'}</span>
+        </div>
+        <div class="asl-gauge-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${totalPct}"><i data-testid="alloc-gauge-fill" style="width:${totalPct}%"></i></div>
+      </div>
+      <div class="asl-rows">${rows}</div>
+      <div class="asl-foot">
+        <span class="asl-note">${custom ? '직접 조절 중 — 슬라이더 0.5h 단위 · 토글로 과목 끄기' : `등급 기반 자동 배분 (국·수 비중 ${cur.share}%) — 슬라이더로 직접 바꿀 수 있어요`}</span>
+        <button type="button" class="asl-auto ${custom ? 'on' : ''}" data-action="alloc-auto" data-phase="${esc(phaseKey)}" data-testid="alloc-auto">${I.refresh.replace('<svg', '<svg style="width:13px;height:13px;flex:none"')} 추천 배분으로 자동 맞춤</button>
+      </div>
+    </div>`;
+  }
+  function refreshAllocWrap(wrap) {
+    if (!wrap) return;
+    const phaseKey = wrap.getAttribute('data-alloc-phase');
+    const cur = computeAllocation(phaseKey, state.form);
+    const maxAvail = Number(state.form.weekdayHours) || 10;
+    ALLOC_KEYS.forEach((k) => {
+      const custom = state.form.customAlloc && state.form.customAlloc[phaseKey];
+      const isOff = custom ? ((custom.off || []).indexOf(k) >= 0) : !(cur.v[k] > 0);
+      const valEl = wrap.querySelector(`[data-alloc-val="${k}"]`);
+      if (valEl) valEl.textContent = fmt1(isOff ? 0 : cur.v[k]);
+      const shareEl = wrap.querySelector(`[data-share="${k}"]`);
+      if (shareEl) shareEl.textContent = (cur.total > 0 ? Math.round(cur.v[k] / cur.total * 100) : 0) + '%';
+      const range = wrap.querySelector(`.asl-range[data-subj="${k}"]`);
+      if (range) {
+        range.disabled = isOff;
+        range.classList.toggle('is-off', isOff);
+        const offVal = (custom && custom.v && custom.v[k]) ? custom.v[k] : 0.5;
+        range.value = String(isOff ? offVal : cur.v[k]);
+        const max = Number(range.max) || 8;
+        const pct = Math.max(0, Math.min(100, Math.round((Number(range.value) - 0.5) / (max - 0.5) * 100)));
+        range.style.setProperty('--pct', pct + '%');
+      }
+      const row = wrap.querySelector(`.asl-row[data-subj-row="${k}"]`);
+      if (row) row.classList.toggle('off', isOff);
+      const sw = wrap.querySelector(`.asl-sw[data-subj="${k}"]`);
+      if (sw) { sw.classList.toggle('on', !isOff); sw.setAttribute('aria-checked', String(!isOff)); }
+    });
+    const gaugeTotal = wrap.querySelector('[data-testid="alloc-gauge-total"]');
+    if (gaugeTotal) gaugeTotal.textContent = fmt1(cur.total) + 'h';
+    const fill = wrap.querySelector('[data-testid="alloc-gauge-fill"]');
+    if (fill) fill.style.width = Math.max(0, Math.min(100, Math.round(cur.total / Math.max(1, maxAvail) * 100))) + '%';
+    const fit = wrap.querySelector('[data-testid="alloc-gauge-fit"]');
+    if (fit) {
+      const over = cur.total > maxAvail + 1e-9;
+      fit.textContent = over ? `+${fmt1(cur.total - maxAvail)}h 초과` : '가능 시간 안';
+      fit.classList.toggle('over', over); fit.classList.toggle('ok', !over);
+    }
+    const note = wrap.querySelector('.asl-note');
+    if (note) note.textContent = cur.custom ? '직접 조절 중 — 슬라이더 0.5h 단위 · 토글로 과목 끄기' : `등급 기반 자동 배분 (국·수 비중 ${cur.share}%) — 슬라이더로 직접 바꿀 수 있어요`;
+    const autoBtn = wrap.querySelector('.asl-auto');
+    if (autoBtn) autoBtn.classList.toggle('on', !!cur.custom);
   }
 
   /* 내신: 주차 weekday_plan에서 평일/주말 과목별 평균 시간 계산 */
@@ -3038,17 +3257,17 @@
         <div class="topbar-title">관리자<small>DB 탐색 · 상태 보기 · 메모</small></div>
       </div>`;
     } else {
-      const title = v === 'roadmap' ? '맞춤 학습 로드맵' : '주간 체크리스트';
+      const title = v === 'roadmap' ? '맞춤 학습 로드맵' : v === 'mock' ? '모고 관리' : '주간 체크리스트';
       const sub = summaryShortText();
       inner = `<div class="topbar-inner">
-        <button class="icon-btn" data-action="back" aria-label="뒤로 가기">${I.back}</button>
+        <button class="icon-btn" data-action="back" data-testid="topbar-back" aria-label="뒤로 가기">${I.back}</button>
         <button type="button" class="topbar-title topbar-link" data-action="go-home" data-testid="topbar-home" aria-label="홈으로">${title}<small>${esc(sub)}</small></button>
         <div class="topbar-right">
         <button class="topbar-admin" data-action="go-admin" data-testid="topbar-admin" aria-label="관리자 화면">관리자</button>
-        <button class="topbar-paid ${state.paidPreview ? 'on' : ''}" data-action="toggle-paid" aria-pressed="${state.paidPreview}" title="유료 전환 미리보기">
+        ${v !== 'mock' ? `<button class="topbar-paid ${state.paidPreview ? 'on' : ''}" data-action="toggle-paid" aria-pressed="${state.paidPreview}" title="유료 전환 미리보기">
           <span>유료 미리보기</span><span class="switch ${state.paidPreview ? 'on' : ''}"></span>
         </button>
-        <button class="topbar-print" data-action="print">${I.print}<span class="tpl-text">PDF 요약</span></button>
+        <button class="topbar-print" data-action="print">${I.print}<span class="tpl-text">PDF 요약</span></button>` : ''}
         </div>
       </div>`;
     }
@@ -3065,7 +3284,7 @@
   }
 
   /* =========================================================
-     VIEW: home (v14 메인 홈 — 2028 수능 D-day · 진단하기 · 플래너)
+     VIEW: home (v15 벤토 클린 — D-day · 진단하기 · 플래너 · 모고 관리 · 연간/밀림/스트릭)
      ========================================================= */
   const EXAM_DATE = { y: 2027, m: 10, d: 18, label: '2027년 11월 18일 (목) 예정' };
   function ddayInfo(now) {
@@ -3076,76 +3295,187 @@
     const label = days > 0 ? `D-${days}` : days === 0 ? 'D-DAY' : `D+${-days}`;
     return { days, label, exam, today };
   }
+  const MOCK_STORE_KEY = 'curri_mocks_v1';
+  function loadMocks() {
+    try {
+      const a = JSON.parse(localStorage.getItem(MOCK_STORE_KEY) || '[]');
+      return Array.isArray(a) ? a : [];
+    } catch (e) { return []; }
+  }
+  function saveMocks(arr) {
+    try { localStorage.setItem(MOCK_STORE_KEY, JSON.stringify(arr)); } catch (e) { /* ignore */ }
+  }
+  function mockSorted() {
+    return loadMocks().slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || ((a.createdAt || 0) - (b.createdAt || 0)));
+  }
+  const MOCK_SUBJ_KEYS = ['korean', 'math', 'english', 'social', 'science'];
+  const MOCK_SUBJ_LABEL = { korean: '국어', math: '수학', english: '영어', social: '통합사회', science: '통합과학' };
+  const MOCK_PRESETS = ['3월 학평', '4월 학평', '6월 모평', '7월 학평', '하반기 모평(8월 말)', '10월 학평', '사설 실모'];
+  const MOCK_REASONS = ['실수·계산', '시간 부족', '개념·이해 부족', '독해·자료 미숙', '컨디션·긴장'];
+  function mockLatestBadge() {
+    const arr = mockSorted();
+    if (!arr.length) return { has: false, name: '기록 0건 · 첫 모고 추가', stat: '추이 그래프 · 이유별 분석', trend: '', trendDir: '' };
+    const last = arr[arr.length - 1];
+    const prev = arr.length > 1 ? arr[arr.length - 2] : null;
+    let trend = '', trendDir = '';
+    for (const k of MOCK_SUBJ_KEYS) {
+      const g = last.scores && last.scores[k] ? Number(last.scores[k].grade) : 0;
+      if (!g) continue;
+      const pg = prev && prev.scores && prev.scores[k] ? Number(prev.scores[k].grade) : 0;
+      if (pg) {
+        const d = g - pg; // 등급 숫자가 작아지면 상승
+        if (d < 0) { trend = `${MOCK_SUBJ_LABEL[k]} ↑${-d}`; trendDir = 'up'; }
+        else if (d > 0) { trend = `${MOCK_SUBJ_LABEL[k]} ↓${d}`; trendDir = 'down'; }
+        else { trend = `${MOCK_SUBJ_LABEL[k]} −`; trendDir = 'flat'; }
+        break;
+      }
+    }
+    const gradeBits = MOCK_SUBJ_KEYS.map((k) => (last.scores && last.scores[k] && last.scores[k].grade ? `${MOCK_SUBJ_LABEL[k]} ${last.scores[k].grade}` : null)).filter(Boolean).slice(0, 2).join(' · ');
+    return {
+      has: true,
+      name: `${last.name || '모고'} · ${String(last.date || '').slice(5)}`,
+      stat: gradeBits || '기록됨',
+      trend, trendDir
+    };
+  }
+  function mockAdjustNoticeHTML() {
+    const a = state.mockAdjust;
+    if (!a || !a.active) return '';
+    return `<div class="mock-adjust-bar" data-testid="mock-adjust-bar">
+      <span class="mab-badge">모고 분석 반영됨</span>
+      <span class="mab-text" data-testid="mock-adjust-text">${esc(a.summary || '')}</span>
+      <button type="button" class="mab-undo" data-action="mock-undo-adjust" data-testid="mock-adjust-undo">되돌리기</button>
+    </div>`;
+  }
   function renderHome() {
     const now = new Date();
     const dd = ddayInfo(now);
     const diagnosed = !!state.flowDone;
+    let s = null;
+    try { s = todaySnapshot(); } catch (e) { s = null; }
+    const annual = annualProgress();
+    const streak = studyStreak();
+    const latest = mockLatestBadge();
+    const missN = s ? (s.misses || 0) : 0;
+    const partN = s ? (s.partials || 0) : 0;
+    const shiftNormal = (missN + partN) === 0;
+    const cp = calendarPosition(now);
+    const weekBadge = s ? s.weekLabel : `${cp.quarter} · ${Q_SHORT[cp.quarter]}`;
+    const plannerStat = s ? `오늘 ${fmt1(s.totalH)}h · 완료 ${fmt1(s.doneH)}h · ✕${missN}${partN ? ` △${partN}` : ''}` : '오늘 체크리스트 열기';
+
     let summaryHTML = '';
-    if (diagnosed) {
-      let s = null;
-      try { s = todaySnapshot(); } catch (e) { s = null; }
-      if (s) {
-        summaryHTML = `<div class="home-summary" data-testid="home-summary">
-          <div class="hs-top"><span class="hs-dot"></span><b data-testid="home-summary-when">${esc(s.weekLabel)}</b><span class="hs-badge" data-testid="home-summary-grade">${esc(GRADE_LABEL[state.form.grade])} · ${esc(platformShortText('·'))}</span></div>
-          <div class="hs-stats">
-            <div class="hs-stat"><span>오늘 공부</span><b data-testid="home-today-hours">${fmt1(s.totalH)}h</b></div>
-            <div class="hs-stat"><span>완료</span><b data-testid="home-today-done">${fmt1(s.doneH)}h</b></div>
-            <div class="hs-stat"><span>✕ 순연</span><b data-testid="home-carry-count">${s.misses}건</b></div>
-          </div>
-        </div>`;
-      }
+    if (diagnosed && s) {
+      summaryHTML = `<div class="home-summary bento-summary" data-testid="home-summary">
+        <div class="hs-top"><span class="hs-dot"></span><b data-testid="home-summary-when">${esc(s.weekLabel)}</b><span class="hs-badge" data-testid="home-summary-grade">${esc(GRADE_LABEL[state.form.grade])} · ${esc(platformShortText('·'))}</span></div>
+        <div class="hs-stats">
+          <div class="hs-stat"><span>오늘 공부</span><b data-testid="home-today-hours">${fmt1(s.totalH)}h</b></div>
+          <div class="hs-stat"><span>완료</span><b data-testid="home-today-done">${fmt1(s.doneH)}h</b></div>
+          <div class="hs-stat"><span>✕ 순연</span><b data-testid="home-carry-count">${missN}건</b></div>
+        </div>
+        <div class="home-chips" data-testid="home-chips">
+          <span class="hc-chip">오늘 할 일 <b data-testid="home-today-count">${s.itemCount}개</b></span>
+          <span class="hc-chip">연속 학습 <b data-testid="home-streak">${streak}일</b></span>
+          <span class="hc-chip ${shiftNormal ? 'ok' : 'amber'}" data-testid="home-shift-chip">${shiftNormal ? '✓ 밀림 없음' : `✕ ${missN} · △ ${partN}`}</span>
+        </div>
+      </div>`;
     } else {
-      summaryHTML = `<div class="home-summary pre" data-testid="home-summary">
+      summaryHTML = `<div class="home-summary bento-summary pre" data-testid="home-summary">
         <div class="hs-top"><span class="hs-dot"></span><b>아직 진단 전이에요</b></div>
         <div class="hs-pre-text">진단하면 내 등급·강사 기준으로 바로 맞아요. 지금도 기본 추천 플랜으로 플래너를 쓸 수 있어요.</div>
       </div>`;
     }
+
     $('#main').innerHTML = `
-      <div class="home-wrap" data-testid="home">
-        <div class="home-hero">
-          <div class="home-toprow">
+      <div class="home-wrap bento" data-testid="home">
+        <section class="bento-dday" data-testid="home-hero">
+          <div class="bd-top">
             <span class="home-today" data-testid="home-today">${esc(fullDateText(now))}</span>
             <span class="home-pill">2028 통합형 수능</span>
           </div>
-          <div class="home-dday" data-testid="home-dday">
-            <div class="home-dday-l">
-              <span class="home-dday-k">2028학년도 수능까지</span>
-              <span class="home-dday-date">${esc(EXAM_DATE.label)}</span>
+          <div class="bd-main" data-testid="home-dday">
+            <div class="bd-left">
+              <span class="bd-k">2028학년도 수능까지</span>
+              <span class="bd-date" data-testid="home-dday-date">${esc(EXAM_DATE.label)}</span>
             </div>
             <span class="home-dday-num" data-testid="home-dday-badge">${esc(dd.label)}</span>
           </div>
-          <h1 class="home-title">수능 1년 커리,<br>진단하고 매일 체크하세요.</h1>
-          <p class="home-sub">등급이랑 플랫폼 넣으면 1년 로드맵을 짜고, 오늘 뭘 몇 시간 해야 하는지 플래너로 바로 보여줘요.</p>
-          <div class="home-actions">
-            <button type="button" class="home-btn primary" data-action="go-input" data-testid="home-start"><span>진단하기</span><small>등급·플랫폼 넣고 1년 커리 받기</small></button>
-            <button type="button" class="home-btn secondary" data-action="go-weekly" data-testid="home-planner"><span>플래너</span><small>오늘 체크리스트 · 도미노 순연</small></button>
+          <div class="bd-bottom">
+            <span class="bd-weekpill" data-testid="home-week-badge">${esc(weekBadge)}</span>
+            <div class="bd-annual">
+              <div class="bd-annual-head"><span>연간 완주율</span><b data-testid="home-annual-pct">${annual.pct}%</b></div>
+              <div class="bd-annual-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${annual.pct}"><i style="width:${annual.pct}%"></i></div>
+              <span class="bd-annual-sub" data-testid="home-annual-count">완료 ${fmtN(annual.done)} / 전체 ${annual.total}강</span>
+            </div>
+          </div>
+        </section>
+
+        <div class="bento-actions">
+          <button type="button" class="bento-tile primary" data-action="go-input" data-testid="home-start">
+            <span class="bt-ico">${I.insight}</span>
+            <span class="bt-body"><span class="bt-title">진단하기</span><span class="bt-sub">등급·플랫폼 넣고 1년 커리 받기</span></span>
+            <span class="bt-arrow">${I.arrow}</span>
+          </button>
+          <div class="bento-two">
+            <button type="button" class="bento-tile" data-action="go-weekly" data-testid="home-planner">
+              <span class="bt-top"><span class="bt-ico blue">${I.cal}</span><span class="bt-title">플래너</span></span>
+              <span class="bt-sub">오늘 체크리스트</span>
+              <span class="bt-stat" data-testid="home-planner-stat">${esc(plannerStat)}</span>
+            </button>
+            <button type="button" class="bento-tile" data-action="go-mock" data-testid="home-mock">
+              <span class="bt-top"><span class="bt-ico mint">${I.chart.replace('<svg', '<svg style="stroke:#10B981"')}</span><span class="bt-title">모고 관리</span></span>
+              <span class="bt-sub" data-testid="home-mock-sub">${esc(latest.name)}</span>
+              <span class="bt-stat" data-testid="home-mock-stat">${esc(latest.stat)}</span>
+              ${latest.trend ? `<span class="bt-trend ${latest.trendDir}" data-testid="home-mock-trend">${esc(latest.trend)}</span>` : ''}
+            </button>
           </div>
         </div>
+
+        ${mockAdjustNoticeHTML()}
         ${summaryHTML}
+
+        <div class="bento-stats">
+          <div class="bento-stat" data-testid="home-stat-annual"><span class="bs-k">연간 진행</span><b class="bs-v" data-testid="home-annual-stat">${annual.pct}%</b><span class="bs-s">완료 ${fmtN(annual.done)} / ${annual.total}강</span></div>
+          <div class="bento-stat" data-testid="home-stat-shift"><span class="bs-k">밀림 현황</span><b class="bs-v ${shiftNormal ? 'mint' : 'amber'}" data-testid="home-shift-status">${shiftNormal ? '일정 정상' : `✕ ${missN} · △ ${partN}`}</b><span class="bs-s">${shiftNormal ? '밀린 일정 없음' : (s && s.totalMiss ? `누적 ✕ ${s.totalMiss}건` : '이번 주 기준')}</span></div>
+          <div class="bento-stat" data-testid="home-stat-streak"><span class="bs-k">연속 기록</span><b class="bs-v" data-testid="home-streak-days">${streak}일 연속</b><span class="bs-s">${streak > 0 ? '오늘도 이어서' : '첫 체크로 시작'}</span></div>
+        </div>
         <div class="home-foot">기준 2028학년도 통합형 수능(2027-11-18 예정) · 2022 개정 · 2026-12-24 확인 기준</div>
       </div>`;
+  }
+  function renderBottomNav() {
+    const el = $('#bottomnav');
+    if (!el) return;
+    const v = state.view;
+    const show = ['home', 'weekly', 'mock', 'input'].indexOf(v) >= 0;
+    el.hidden = !show;
+    if (!show) { el.innerHTML = ''; return; }
+    const items = [
+      ['home', '홈', I.logo, 'go-home', 'bottom-nav-home'],
+      ['weekly', '플래너', I.cal, 'go-weekly', 'bottom-nav-weekly'],
+      ['mock', '모고', I.chart, 'go-mock', 'bottom-nav-mock'],
+      ['input', '진단', I.insight, 'go-input', 'bottom-nav-input']
+    ];
+    el.className = 'bottom-nav no-print';
+    el.innerHTML = `<div class="bn-inner">${items.map(([key, label, icon, action, tid]) => `<button type="button" class="bn-item ${v === key ? 'on' : ''}" data-action="${action}" data-testid="${tid}" aria-pressed="${v === key}">${icon.replace('<svg', '<svg class="bn-ico"')}<span>${label}</span></button>`).join('')}</div>`;
   }
 
   /* =========================================================
      VIEW: input
      ========================================================= */
-  function timeBlocksHTML(kind, label, val, max) {
-    const v = Math.max(0, Math.min(max, Math.round(Number(val) || 0)));
+  /* v15 — 1시간 블록 칸 → 0.5시간 단위 세그먼트 슬라이더 */
+  function timeSliderHTML(kind, label, val, max) {
+    const v = Math.max(0, Math.min(max, Math.round((Number(val) || 0) * 2) / 2));
     const idSuffix = kind === 'weekend' ? 'weekend' : 'weekday';
-    let cells = '';
-    for (let i = 1; i <= max; i++) {
-      const on = i <= v;
-      cells += `<button type="button" class="tp-block ${on ? 'on' : ''}" data-action="set-hours" data-kind="${idSuffix}" data-val="${i}" aria-pressed="${on}" aria-label="${label} ${i}시간"><span>${i}</span></button>`;
-    }
-    return `<div class="tp-wrap" data-testid="time-picker-${idSuffix}">
+    const pct = Math.round(v / max * 100);
+    return `<div class="tp-wrap v15-tp" data-testid="time-picker-${idSuffix}">
       <div class="tp-row">
         <span class="tp-name">${label}</span>
-        <span class="tp-val"><b id="${idSuffix}-out" data-testid="${idSuffix}-out">${v}</b>시간</span>
+        <span class="tp-val"><b id="${idSuffix}-out" data-testid="${idSuffix}-out">${fmtN(v)}</b>시간</span>
       </div>
-      <div class="tp-blocks cols-${max}" role="group" aria-label="${label} 공부 가능 시간 — 1시간 칸">${cells}</div>
-      <div class="tp-scale"><span>0</span><span>${max}시간</span></div>
+      <input type="range" class="asl-range tp-range" min="0" max="${max}" step="0.5" value="${v}" data-action="hours-slider" data-kind="${idSuffix}" data-testid="time-slider-${idSuffix}" aria-label="${label} 공부 가능 시간 — 0.5시간 단위" style="--c:#2563EB;--pct:${pct}%">
+      <div class="tp-scale"><span>0</span><span>${fmtN(max / 2)}</span><span>${fmtN(max)}시간</span></div>
     </div>`;
   }
+  function timeBlocksHTML(kind, label, val, max) { return timeSliderHTML(kind, label, val, max); }
 
   function renderInput() {
     const f = state.form;
@@ -3172,6 +3502,16 @@
             ${['high1', 'high2', 'high3', 'repeat'].map((k) => `<button type="button" class="pill ${f.grade === k ? 'active' : ''}" data-action="set-grade" data-value="${k}">${GRADE_LABEL[k]}</button>`).join('')}
           </div>
           ${''}
+        </div>
+
+        <!-- v15 시작 시기 -->
+        <div class="form-block">
+          <div class="field-head"><span class="field-label">시작 시기</span><span class="field-hint">현재(자동) = ${esc(calendarPosition().quarter)} · 지난 분기는 핵심만 압축</span></div>
+          <div class="pill-row startq-row" role="group" aria-label="시작 시기">
+            <button type="button" class="pill ${!f.startQuarter ? 'active' : ''}" data-action="set-start-quarter" data-value="" data-testid="startq-auto">현재(자동) · ${esc(calendarPosition().quarter)}</button>
+            ${Q_IDS.map((q) => `<button type="button" class="pill ${f.startQuarter === q ? 'active' : ''}" data-action="set-start-quarter" data-value="${q}" data-testid="startq-${q}"><b>${q}</b> ${esc(Q_SHORT[q])}</button>`).join('')}
+          </div>
+          ${f.startQuarter ? `<div class="startq-note" data-testid="startq-preview">${esc(startQuarterNote())}</div>` : ''}
         </div>
 
         <!-- 플랫폼 (1~4개 멀티 선택) -->
@@ -3210,12 +3550,19 @@
           </div>
         </div>
 
-        <!-- 하루 가능 시간: 1시간 칸(블록) 선택 -->
+        <!-- 하루 가능 시간: 0.5시간 단위 슬라이더 -->
         <div class="form-block">
-          <div class="field-head"><span class="field-label">하루 공부 가능 시간</span><span class="field-hint">1시간 칸 · 학교·학원 빼고 순수 자습</span></div>
-          ${timeBlocksHTML('weekday', '평일', f.weekdayHours, HOURS_MAX.weekday)}
-          ${timeBlocksHTML('weekend', '주말', f.weekendHours, HOURS_MAX.weekend)}
-          <div class="tp-help">칸을 탭하면 그 시간까지 채워지고, 마지막 칸을 다시 탭하면 1시간 줄어요. 값은 정수 시간(0~${HOURS_MAX.weekend}시간)이에요.</div>
+          <div class="field-head"><span class="field-label">하루 공부 가능 시간</span><span class="field-hint">0.5시간 슬라이더 · 학교·학원 빼고 순수 자습</span></div>
+          ${timeSliderHTML('weekday', '평일', f.weekdayHours, HOURS_MAX.weekday)}
+          ${timeSliderHTML('weekend', '주말', f.weekendHours, HOURS_MAX.weekend)}
+          <div class="tp-help">슬라이더를 움직이면 0.5시간 단위로 바로 바뀌어요 (평일 0~${HOURS_MAX.weekday}시간 · 주말 0~${HOURS_MAX.weekend}시간).</div>
+        </div>
+
+        <!-- v15 과목별 토글·슬라이더 시간 배분 -->
+        <div class="form-block alloc-input-block">
+          <div class="field-head"><span class="field-label">과목별 하루 시간</span><span class="field-hint">토글로 켜고 끄기 · 슬라이더 0.5h 단위 · 총합 실시간</span></div>
+          ${allocSlidersHTML(PHASE_BY_SUB[currentCsat().sp.id])}
+          ${state.mockAdjust && state.mockAdjust.active ? mockAdjustNoticeHTML() : ''}
         </div>
 
         <!-- 학원 -->
@@ -3336,6 +3683,8 @@
         </div>
       </div>
       ${inqNoteHTML}
+      ${allocSlidersHTML(PHASE_BY_SUB[plan.sp.id])}
+      ${startQuarterNote() ? `<div class="startq-note">${esc(startQuarterNote())}</div>` : ''}
 
       <div class="alloc-controls">
         <div class="alloc-controls-title">강점·약점 눌러서 바로 다시 계산 (${esc(plan.sp.label)} 기준)</div>
@@ -4019,6 +4368,30 @@
        (없으면 그 과목 1순위 추천)의 실측 강좌를 "한 장에 한 권" 크게 넘긴다.
      - 마지막 장은 하루 시간 배분 + 로드맵 보기·이번 주 체크리스트·입력에서 다시 고르기.
      ========================================================= */
+  /* v15 — 시작 시기(현재 자동 = 오늘 달력 분기) 기준 현재/지난/예정 분기 강조 */
+  function startQuarterValue() {
+    const sq = state.form && state.form.startQuarter;
+    return (sq && Q_IDS.indexOf(sq) >= 0) ? sq : calendarPosition().quarter;
+  }
+  function quarterEmphasis(q) {
+    const cur = startQuarterValue();
+    const qi = Q_IDS.indexOf(q), ci = Q_IDS.indexOf(cur);
+    return qi < ci ? 'past' : qi === ci ? 'now' : 'future';
+  }
+  function qEmphasisBadge(q) {
+    const e = quarterEmphasis(q);
+    if (e === 'now') return '<span class="qeb now" data-testid="qbadge-' + q + '">지금 시작</span>';
+    if (e === 'past') return '<span class="qeb past" data-testid="qbadge-' + q + '">지난 시기 · 핵심만 압축</span>';
+    return '<span class="qeb future" data-testid="qbadge-' + q + '">예정</span>';
+  }
+  function startQuarterNote() {
+    const cur = startQuarterValue();
+    const ci = Q_IDS.indexOf(cur);
+    if (ci <= 0) return '';
+    const past = Q_IDS.slice(0, ci).join('·');
+    return `${cur} 시작 — ${past}는 지난 시기라 핵심만 압축해서 건너뜁니다.`;
+  }
+
   function summaryPlanFor(subj) {
     const chip = viewChip(subj, state.chips[subj]);
     if (!chip) return null;
@@ -4206,8 +4579,8 @@
     return `<div class="v8-allocwrap" data-testid="summary-alloc-slide">
       <div class="v8-bookhead">
         <span class="subj-mark alloc">배</span>
-        <span class="v8-booksubj">마지막 장</span>
-        <span class="v8-booklocal">시간 배분</span>
+        <span class="v8-booksubj">시간 배분 — 토글로 켜고 슬라이더로 조절</span>
+        <span class="v8-booklocal">5 / 5</span>
       </div>
       ${summaryAllocHTML()}
       <p class="v8-allocfoot">${esc(allocFoot)}</p>
@@ -4239,6 +4612,8 @@
         <div class="sum-alloc-head"><div class="section-title">${I.chart} 하루 시간 배분</div><span class="sum-alloc-phase">${esc(sp.label)} 기준</span></div>
         <div class="alloc-total-row"><span class="alloc-total" data-testid="summary-alloc-total">${fmt1(alloc.total)}<small>h / 하루</small></span><span class="alloc-total-meta">국·수 비중 ${alloc.share}% · 탐구 ${fmt1(alloc.inquiry)}h${isInquiryRotation(PHASE_BY_SUB[sp.id]) ? ` (통사·통과 격일 ${fmt1(alloc.inquiry)}h)` : ''}</span>${fitChip(alloc.total, Number(f.weekdayHours))}</div>
         <div class="bars">${bars}</div>
+        ${allocSlidersHTML(PHASE_BY_SUB[sp.id])}
+        ${startQuarterNote() ? `<div class="startq-note">${esc(startQuarterNote())}</div>` : ''}
       </div>`;
     }
     const tpl = DB.naesin_templates[f.naesinDur];
@@ -4255,55 +4630,217 @@
     </div>`;
   }
 
+  /* =========================================================
+     v15 — 총정리본: 과목별 1장(총 5장) — 국어 → 수학 → 영어 → 탐구 → 시간 배분
+     개별 책 41장 넘기기를 없애고, 과목마다 시기별(Q1~Q4) 교재 표 + 설명 한 장.
+     ========================================================= */
+  function summaryProfileHTML(subj, plan) {
+    if (!plan) return '';
+    const chip = viewChip(subj, state.chips[subj]);
+    let photo = '';
+    let name = plan.instructor || '';
+    let sub2 = '';
+    if (plan.kind === 'teacher') {
+      photo = teacherPhotoOf(plan.platform, plan.instructor) || '';
+      sub2 = PLATFORM_LABEL[plan.platform] || '';
+    } else if (plan.kind === 'selfseries') {
+      name = selfSeriesShort(plan.series);
+      sub2 = (plan.series.publisher || '독학 교재') + ' · 독학 시리즈';
+    } else if (plan.platform === 'live') {
+      if (plan.liveSel && plan.liveSel.liveTeacher) {
+        photo = plan.liveSel.liveTeacher.photo_local || '';
+        name = `${plan.liveSel.brandShort || plan.liveSel.brandName || ''} · ${plan.instructor}`;
+      } else name = plan.instructor || '현강 라이브';
+      sub2 = '현강 라이브';
+    } else {
+      sub2 = '독학 트랙';
+    }
+    const init = String(name || SUBJ_NAME[subj]).replace(/\s/g, '').slice(0, 1);
+    const photoHTML = photo
+      ? `<img class="sc-photo" src="${esc(photo)}" alt="${esc(name)} 프로필 사진" width="40" height="40" loading="lazy">`
+      : `<span class="sc-photo mono" aria-hidden="true">${esc(init)}</span>`;
+    return `<div class="sc-profile" data-testid="summary-profile-${subj}">
+      ${photoHTML}
+      <div class="sc-pinfo">
+        <b class="sc-pname">${esc(name)}</b>
+        <span class="sc-psub">${esc(sub2)}${plan.chosen === false ? ' · 자동 추천' : ''}</span>
+      </div>
+      <span class="sc-band">${esc(chip ? chip.label : '')}</span>
+    </div>`;
+  }
+  function summaryCourseRows(subj, plan) {
+    const byQ = { Q1: [], Q2: [], Q3: [], Q4: [] };
+    if (plan.kind === 'teacher') {
+      const qMap = courseQuarterMap(subj, plan.platform, plan.instructor);
+      plan.courses.forEach((c) => { const q = qMap[c.id] || courseQuarterOf(c); if (byQ[q]) byQ[q].push(c); });
+      return Q_IDS.map((q) => {
+        const arr = byQ[q];
+        const names = arr.map((c) => c.short || c.name);
+        const real = arr.filter((c) => !isPlannedCourse(c));
+        const planned = arr.filter((c) => isPlannedCourse(c));
+        const lect = real.reduce((a, c) => a + (Number(c.lectures_total) || 0), 0);
+        let badge = '';
+        if (arr.length) badge = lect ? `총 ${lect}강${planned.length ? ` +예정 ${planned.length}` : ''}` : (planned.length ? '강수 미공개' : '');
+        return { q, names, badge, empty: !arr.length };
+      });
+    }
+    if (plan.kind === 'selfseries') {
+      const pend = [];
+      (plan.courses || []).forEach((b) => { const q = selfBookQuarter(b); if (byQ[q]) byQ[q].push(b); else pend.push(b); });
+      return Q_IDS.map((q) => {
+        const arr = byQ[q];
+        if (!arr.length && q === 'Q1' && pend.length) {
+          return { q, names: pend.map((b) => b.short || b.title), badge: '출간 시기 미공개', empty: false };
+        }
+        const names = arr.map((b) => b.short || b.title);
+        let badge = '';
+        if (arr.length) {
+          const unknownRel = arr.some((b) => !b.release_date || /미출간|미공개/.test(String(b.release_status || '')));
+          badge = unknownRel ? `총 ${arr.length}권 · 출간 시기 미공개` : `총 ${arr.length}권`;
+        }
+        return { q, names, badge, empty: !arr.length };
+      });
+    }
+    if (plan.platform === 'live') {
+      const src = (plan.liveSel && plan.liveSel.courses) || [];
+      src.forEach((c) => { const q = /^Q[1-4]$/.test(c.quarter || '') ? c.quarter : 'Q1'; if (byQ[q]) byQ[q].push(c); });
+      if (!src.length) {
+        const ls = liveSubjectLines(subj);
+        return Q_IDS.map((q) => ({
+          q,
+          names: q === 'Q1' ? [ls.length ? ls.map((l) => l.name).join(' · ') : '현강 라이브 운영처 안내'] : ['주 1회 수업 복습 + 과제·기출 병행'],
+          badge: q === 'Q1' ? '트랙' : '', empty: false
+        }));
+      }
+      return Q_IDS.map((q) => ({
+        q, names: byQ[q].map((c) => c.short || c.name),
+        badge: byQ[q].length ? (byQ[q][0].recommended_period || '트랙') : '', empty: !byQ[q].length
+      }));
+    }
+    const pb = selfCourseBand(subj) || {};
+    const books = (pb.textbooks || pb.track || []).slice(0, 4);
+    return Q_IDS.map((q) => ({
+      q,
+      names: q === 'Q1' ? (books.length ? books : ['기출 교재']) : ['기출·EBS·실모 회차 + 오답'],
+      badge: q === 'Q1' ? '교재' : '루틴', empty: false
+    }));
+  }
+  function summaryTableHTML(subj, plan) {
+    const rows = summaryCourseRows(subj, plan);
+    return `<div class="sc-table" data-testid="summary-table-${subj}">
+      ${rows.map((r) => {
+        const em = quarterEmphasis(r.q);
+        const names = r.empty ? ['복습·기출 회독·실모 루틴'] : r.names;
+        const shown = em === 'past' && names.length > 1 ? names.slice(0, 1) : names;
+        const nameTxt = (em === 'past' ? '핵심: ' : '') + shown.join(' · ') + (em === 'past' && names.length > 1 ? ` +${names.length - 1} 압축` : '');
+        const badgeHTML = em === 'past'
+          ? '<span class="sc-badge past">핵심만 압축</span>'
+          : (r.badge ? `<span class="sc-badge">${esc(r.badge)}</span>` : '');
+        return `<div class="sc-row ${em}" data-q="${r.q}" data-testid="summary-row-${subj}-${r.q}">
+          <div class="sc-q"><b>${r.q}</b><i>${esc(Q_SHORT[r.q])}</i></div>
+          <div class="sc-c"><span class="sc-names">${esc(nameTxt)}</span>${badgeHTML}</div>
+          <div class="sc-eb">${qEmphasisBadge(r.q)}</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+  function summarySubjectExplain(subj, plan) {
+    const chip = viewChip(subj, state.chips[subj]);
+    const out = [];
+    if (chip && chip.headline) out.push(clipText(chip.headline, 112));
+    if (chip && chip.sub) out.push(pickSentences(chip.sub, 96));
+    if (chip && chip.time_note) out.push(chip.time_note);
+    if (out.length < 2 && chip && chip.path && chip.path.length) out.push(chip.path[0]);
+    return out.slice(0, 3);
+  }
+  function summarySubjectSlideHTML(subj) {
+    const plan = summaryPlanFor(subj);
+    const chip = viewChip(subj, state.chips[subj]);
+    const time = subjectTimeInfo(subj);
+    if (!plan) {
+      return `<div class="sc-card" data-testid="summary-card-${subj}"><div class="sc-empty">${esc(SUBJ_NAME[subj])} 정보를 불러오지 못했어요.</div></div>`;
+    }
+    const lines = summarySubjectExplain(subj, plan);
+    return `<div class="sc-card" data-testid="summary-card-${subj}">
+      <div class="sc-head">
+        <span class="subj-mark ${subj}">${SUBJ_MARK[subj]}</span>
+        <div class="sc-htitle"><b>${esc(SUBJ_NAME[subj])}</b><small>${esc(time.main)}</small></div>
+        <span class="sc-hband">${esc(chip ? chip.label : '')}</span>
+      </div>
+      ${summaryProfileHTML(subj, plan)}
+      <div class="sc-tabletitle">시기별 교재·강좌 <span>${esc(startQuarterValue())} 시작 기준</span></div>
+      ${summaryTableHTML(subj, plan)}
+      <div class="sc-explain">
+        <div class="sc-ex-k">이 과목 핵심</div>
+        ${lines.map((l, i) => `<p class="${i === 0 ? 'lead' : ''}">${esc(l)}</p>`).join('')}
+      </div>
+      <div class="sc-foot">
+        <button type="button" class="btn btn-ghost btn-sm" data-action="step-goto" data-step="${SUBJ_KEYS.indexOf(subj)}" data-testid="summary-edit-${subj}">${esc(SUBJ_NAME[subj])} 분석 다시 보기</button>
+      </div>
+    </div>`;
+  }
+  function summaryInquirySlideHTML() {
+    const blocks = ['social', 'science'].map((sj) => {
+      const plan = summaryPlanFor(sj);
+      const time = subjectTimeInfo(sj);
+      const lines = plan ? summarySubjectExplain(sj, plan) : [];
+      return `<div class="sc-inq-sec" data-testid="summary-inq-${sj}">
+        <div class="sc-head sc-head-sub">
+          <span class="subj-mark ${sj}">${SUBJ_MARK[sj]}</span>
+          <div class="sc-htitle"><b>${esc(SUBJ_NAME[sj])}</b><small>${esc(time.main)}</small></div>
+        </div>
+        ${plan ? summaryProfileHTML(sj, plan) : ''}
+        ${plan ? summaryTableHTML(sj, plan) : ''}
+        <div class="sc-explain">
+          ${lines.map((l, i) => `<p class="${i === 0 ? 'lead' : ''}">${esc(l)}</p>`).join('')}
+        </div>
+      </div>`;
+    }).join('');
+    return `<div class="sc-card sc-inq" data-testid="summary-card-inquiry">
+      <div class="sc-head">
+        <span class="subj-mark social">사</span><span class="subj-mark science">과</span>
+        <div class="sc-htitle"><b>탐구 — 통합사회 · 통합과학</b><small>2028 통합형 · 두 과목을 한 장에서</small></div>
+      </div>
+      ${blocks}
+      <div class="sc-foot">
+        <button type="button" class="btn btn-ghost btn-sm" data-action="step-goto" data-step="3" data-testid="summary-edit-social">통합사회 분석 다시 보기</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-action="step-goto" data-step="4" data-testid="summary-edit-science">통합과학 분석 다시 보기</button>
+      </div>
+    </div>`;
+  }
   function summaryStepHTML() {
     const slides = [];
-    const firstIdx = {};
-    SUBJ_KEYS.forEach((subj) => {
-      const plan = summaryPlanFor(subj);
-      if (!plan) return;
-      firstIdx[subj] = slides.length;
-      if (plan.kind === 'teacher') {
-        const qMap = courseQuarterMap(subj, plan.platform, plan.instructor);
-        const sched = annualScheduleFor(subj, plan.platform, plan.instructor);
-        plan.courses.forEach((c, i) => {
-          slides.push({ subj, html: summaryBookSlideHTML(subj, plan, c, i, plan.courses.length, qMap, sched) });
-        });
-      } else if (plan.kind === 'selfseries') {
-        plan.courses.forEach((b, i) => {
-          slides.push({ subj, html: summarySelfSlideHTML(subj, plan, b, i, plan.courses.length) });
-        });
-      } else {
-        slides.push({ subj, html: summaryTrackSlideHTML(subj, plan) });
-      }
-    });
-    firstIdx.alloc = slides.length;
+    ['korean', 'math', 'english'].forEach((subj) => { slides.push({ subj, html: summarySubjectSlideHTML(subj) }); });
+    slides.push({ subj: 'inquiry', html: summaryInquirySlideHTML() });
     slides.push({ subj: 'alloc', html: summaryAllocSlideHTML() });
     const total = slides.length;
-    const jumpDefs = [['korean', '국어'], ['math', '수학'], ['english', '영어'], ['social', '통사'], ['science', '통과'], ['alloc', '배분']];
+    const firstIdx = {};
+    slides.forEach((s, i) => { if (firstIdx[s.subj] === undefined) firstIdx[s.subj] = i; });
+    const jumpDefs = [['korean', '국어'], ['math', '수학'], ['english', '영어'], ['inquiry', '탐구'], ['alloc', '배분']];
     const jumps = jumpDefs.filter(([k]) => firstIdx[k] !== undefined).map(([k, label]) =>
-      `<button type="button" class="v8-jump" data-action="sum-jump" data-slide="${firstIdx[k]}" data-jump="${k}" data-testid="summary-jump-${k}" aria-pressed="false">${label}</button>`
+      `<button type="button" class="v8-jump${k === 'inquiry' ? ' wide' : ''}" data-action="sum-jump" data-slide="${firstIdx[k]}" data-jump="${k}" data-testid="summary-jump-${k}" aria-pressed="false">${label}</button>`
     ).join('');
     const deckSlides = slides.map((s, i) =>
-      `<div class="v7-slide v8-slide" data-slide data-slide-subj="${s.subj}" data-slide-idx="${i}" data-testid="summary-slide-${i}">${s.html}</div>`
+      `<div class="v7-slide v8-slide v15-sum-slide" data-slide data-slide-subj="${s.subj}" data-slide-idx="${i}" data-testid="summary-slide-${i}">${s.html}</div>`
     ).join('');
-    return `<div class="step-slide-inner summary-step v5-summary v7-summary v8-summary" data-testid="step-summary">
+    return `<div class="step-slide-inner summary-step v5-summary v7-summary v8-summary v15-summary" data-testid="step-summary">
       <div class="sum-head v7-sumhead v8-sumhead">
         <div class="v7-sumhead-row">
           <div>
-            <div class="v5-sum-kicker">총정리본 · 옆으로 넘기는 책</div>
-            <h2 class="sum-title">5과목 커리큘럼 책 — 한 권씩</h2>
+            <div class="v5-sum-kicker">총정리본 · 과목별 1장</div>
+            <h2 class="sum-title">과목별 1장 커리 — 시기별 교재 한눈에</h2>
           </div>
           <span class="v7-sumpagetag" data-testid="summary-page-counter">1 / ${total}</span>
         </div>
-        <p class="sum-lead">${esc(gradeSummaryText())} · ${esc(platformsText(' · '))} — 고른 선생님의 책을 국어부터 과목 순서대로 넘겨보세요.</p>
+        <p class="sum-lead">${esc(gradeSummaryText())} · ${esc(platformsText(' · '))} — 국어 → 수학 → 영어 → 탐구 → 시간 배분, 과목마다 한 장씩 넘겨보세요.</p>
       </div>
       <div class="v7-sumdeck v8-sumdeck" data-deck-wrap data-deck="summary" data-testid="summary-deck">
         <div class="v7-deck v7-sumtrack v8-sumtrack" data-deck-track>${deckSlides}</div>
         <div class="v8-jumps" data-testid="summary-jumps" role="group" aria-label="과목 빠른 이동">${jumps}</div>
         <div class="v7-deckfoot v7-sumfoot v8-sumfoot">
-          <button type="button" class="v7-deckbtn" data-action="deck-move" data-dir="-1" aria-label="이전 책">${I.prev}</button>
+          <button type="button" class="v7-deckbtn" data-action="deck-move" data-dir="-1" aria-label="이전 과목">${I.prev}</button>
           <span class="v7-deckcount" data-deck-count data-testid="summary-deck-count">1 / ${total}</span>
-          <button type="button" class="v7-deckbtn" data-action="deck-move" data-dir="1" aria-label="다음 책">${I.next}</button>
+          <button type="button" class="v7-deckbtn" data-action="deck-move" data-dir="1" aria-label="다음 과목">${I.next}</button>
         </div>
       </div>
     </div>`;
@@ -4331,7 +4868,7 @@
         </div>
         <div class="v5-toprow">
           <span class="v5-steplabel" data-testid="step-label">${esc(label)}</span>
-          <span class="v5-steppct">${isSummary ? '완료' : ''}</span>
+          ${isSummary ? `<button type="button" class="v5-steppct v5-donebtn" data-action="summary-done" data-testid="summary-done" aria-label="총정리본 완료하고 홈으로">완료</button>` : ''}
         </div>
       </header>
       <main class="v5-body" id="step-stage" data-testid="step-stage">
@@ -4345,7 +4882,7 @@
           ? `<button type="button" class="btn btn-primary v5-next" data-action="summary-to-roadmap" data-testid="step-next">로드맵 보기 ${I.arrow}</button>`
           : `<button type="button" class="btn btn-primary v5-next" data-action="step-next" data-testid="step-next"><span>${nextSub ? '다음 과목' : '총정리본'}</span> ${I.arrow}</button>`}
       </footer>
-      ${sumEnter ? `<div class="v8-curtain no-print" data-testid="summary-transition" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8.5 7h7M8.5 11h5"/></svg><span>총정리본</span><small>과목별 커리큘럼 책으로 넘어갑니다</small></div>` : ''}
+      ${sumEnter ? `<div class="v8-curtain no-print" data-testid="summary-transition" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M8.5 7h7M8.5 11h5"/></svg><span>총정리본</span><small>과목별 1장 정리로 넘어갑니다</small></div>` : ''}
     </div>`;
   }
 
@@ -4642,10 +5179,12 @@
         const cnt = realN ? `${realN}강${qc.planned.length ? ' +예정' : ''}` : (qc.planned.length ? '개강 예정' : '루틴');
         rows += `<li><span class="yq-subj subj-${subj}">${SUBJ_TAB[subj]}</span><span class="yq-courses" title="${esc(label)}">${esc(label)}</span><span class="yq-cnt">${esc(cnt)}</span></li>`;
       });
-      return `<button type="button" class="year-qcard q-${qid.toLowerCase()} ${active ? 'active' : ''} ${qid === cur ? 'now' : ''}" data-action="set-quarter" data-value="${qid}" data-from="year" data-testid="year-q-${qid}" aria-pressed="${active}">
+      const em = quarterEmphasis(qid);
+      return `<button type="button" class="year-qcard q-${qid.toLowerCase()} em-${em} ${active ? 'active' : ''} ${qid === cur ? 'now' : ''}" data-action="set-quarter" data-value="${qid}" data-from="year" data-testid="year-q-${qid}" aria-pressed="${active}">
         <div class="yq-head">
           <span class="yq-badge">${qid}</span>
-          <div class="yq-title"><b>${esc(Q_META[qid].theme)}</b><small>${esc(Q_SHORT[qid])} · ${qid === cur ? '이번 달 포함 분기' : esc(Q_META[qid].desc.split(' · ')[1] || '')}</small></div>
+          <div class="yq-title"><b>${esc(Q_META[qid].theme)}</b><small>${esc(Q_SHORT[qid])} · ${em === 'now' ? '지금 시작하는 분기' : em === 'past' ? '지난 시기 · 핵심만 압축' : '예정'}${qid === cur && em !== 'now' ? ' · 이번 달 포함' : ''}</small></div>
+          ${qEmphasisBadge(qid)}
           <span class="yq-go">${I.next}</span>
         </div>
         <div class="yq-goal">${esc(pickSentences(q.goal || Q_META[qid].desc, 52))}</div>
@@ -4803,6 +5342,7 @@
           const m = b.match(/^(수학|국어|영어|탐구)\s+([\d.]+(?:~[\d.]+)?)h?\s*[—–-]\s*(.+)$/);
           if (m) {
             const info = subjMap[m[1]];
+            if (!info || !(Number(info.hours) > 0)) return;
             let desc = m[3];
             if (m[1] === '탐구') {
               // 탐구 1.0h 이하(겨울방학) → 격일 로테이션: 월·수·금 통합사회 / 화·목·토 통합과학 1.0h 블록만
@@ -4842,7 +5382,7 @@
           notes.push({ text: b.replace(/\s*\d+\s*분/g, '').replace(/10\s*$/, '').trim() });
         });
         // 일요일: 격일 로테이션일 때 약한 쪽(등급이 낮은 과목) 또는 주간 복습 1.0h
-        if (inqRot && d.day === '일') {
+        if (inqRot && d.day === '일' && alloc.inquiry > 0) {
           const gs = effGrade(f.grades.social), gsc = effGrade(f.grades.science);
           const h1 = fmt1(alloc.inquiry);
           if (gs > gsc) items.push({ id: `${key}|일|inq`, subject: 'social', subjectLabel: '통합사회', hours: alloc.inquiry, text: `통합사회 ${h1}h — [격일] 일요일: 이번 주 약한 쪽(통합사회) 보강·복습` });
@@ -4896,14 +5436,17 @@
   }
 
   /* =========================================================
-     v14 — 도미노(순서 유지) 자동 순연
-     ✕ 찍은 날의 강의·진도가 다음 과목일에 한 칸씩 밀리고,
-     그 뒤 모든 날(다음 주·다음 서브기간 포함)이 연쇄로 한 칸씩 순연된다.
+     v14/v15 — 도미노(순서 유지) 자동 순연 + △ 부분 수강 스트림 재편성
+     - 과목별 1년 큐(강의 토큰 스트림)를 하루 소화량만큼 순서대로 소비한다.
+     - ✕(못 들음): e=0 → 남은 강의가 다음 과목일 한 칸씩 연쇄 순연.
+     - △(일부): "3강까지 들음" → 그날은 3강 완료·4~5강 이월,
+       다음 날부터는 소비한 강수만큼 당겨져 1강도 빠지거나 겹치지 않게 연속 재편성.
+     - 강의 번호가 없는 항목(독학·현강·복습 등)은 완료 비율(%)로 남은 분량만 다음 날 이월.
      ========================================================= */
   let dominoCache = null;
   function dominoSignature() {
     const f = state.form;
-    return JSON.stringify([DB.meta.version, platformsOf(f), f.grades, f.strong, f.weak, f.selectedTeachers, f.academyDays, state.chips, todayStamp()]);
+    return JSON.stringify([DB.meta.version, platformsOf(f), f.grades, f.strong, f.weak, f.selectedTeachers, f.academyDays, state.chips, f.customAlloc, todayStamp()]);
   }
   function calendarDatesForWeek(qid, spid, weekIdx) {
     const src = new Date();
@@ -4921,6 +5464,64 @@
     if (p.mark && p.mark[slot.itemId]) return p.mark[slot.itemId];
     if (p.checked && p.checked[slot.itemId]) return 'done';
     return 'none';
+  }
+  function partialOfSlot(slot) {
+    const p = progressStore[slot.weekKey];
+    if (!p || !p.partial) return null;
+    return p.partial[slot.itemId] || null;
+  }
+  function partialOfProgress(p, id) {
+    if (!p || !p.partial) return null;
+    return p.partial[id] || null;
+  }
+  function taskFractionOf(p, id) {
+    const m = taskMarkOf(p, id);
+    if (m === 'done') return 1;
+    if (m !== 'half') return 0;
+    const part = partialOfProgress(p, id);
+    if (!part) return 0.5;
+    if (part.mode === 'lecture') {
+      const cap = Number(part.cap) || 0;
+      return cap > 0 ? Math.max(0, Math.min(1, (Number(part.doneCount) || 0) / cap)) : 0.5;
+    }
+    return Math.max(0, Math.min(1, Number(part.ratio) || 0.5));
+  }
+  /* 강의 번호가 있는 과목(메가·대미)의 그날 강의 세그먼트를 토큰으로 뽑는다 */
+  function courseDayPlanAt(subj, qid, sp, weekIdx, day) {
+    const platform = planPlatformFor(subj);
+    if (platform !== 'megastudy' && platform !== 'mimac') return null;
+    const q = $quarterById(qid); if (!q) return null;
+    const localSlot1 = subperiodLocalStart(q, sp) + (weekIdx | 0) + 1;
+    const globalSlot1 = quarterOffsets()[qid].offset + localSlot1;
+    const phaseKey = PHASE_BY_SUB[sp.id];
+    const h = subjHoursAtPhase(subj, phaseKey);
+    const sim = simulateCourseYear(subj, platform);
+    const slot = sim && sim.slots[globalSlot1];
+    if (!slot || !slot.byDay) return null;
+    const d = slot.byDay.find((x) => x.day === day);
+    if (!d || !d.segs.length) return null;
+    const real = d.segs.filter((sg) => !(sg.planned || isPlannedCourse(sg.c)));
+    const pl = d.segs.filter((sg) => sg.planned || isPlannedCourse(sg.c));
+    const plannedNames = pl.map((sg) => `${sg.c.short || sg.c.name}(개강 예정·강수 미공개)`);
+    if (!real.length) return { tokens: [], plannedNames, reviewH: 0 };
+    const avgMin = Number(real[0].c.avg_min) || KOR_STD_MIN;
+    const per = coursePerDay(h, real[0].c.avg_min);
+    const reviewH = Math.max(0, round1(h - per * avgMin / 60));
+    const tokens = [];
+    real.forEach((sg) => {
+      const shortName = sg.c.short || sg.c.name;
+      for (let n = sg.from; n <= sg.to; n++) tokens.push({ cid: sg.c.id, short: shortName, n });
+    });
+    return { tokens, plannedNames, reviewH };
+  }
+  function queuePush(queues, subj, slot) {
+    if (!queues.tokensBySubj) queues.tokensBySubj = {};
+    if (!queues.tokensBySubj[subj]) queues.tokensBySubj[subj] = [];
+    const arr = queues.tokensBySubj[subj];
+    slot.tStart = arr.length;
+    slot.cap = slot.tokens.length;
+    for (let i = 0; i < slot.tokens.length; i++) arr.push(slot.tokens[i]);
+    queues[subj].push(slot);
   }
   function dominoQueues() {
     const sig = dominoSignature();
@@ -4945,6 +5546,8 @@
       SUBJ3.forEach((subj) => {
         const re = SUBJ_BLOCK_RE[subj];
         const days = courseDaysForQuarter(subj, fw.qid);
+        const h = subjHoursAtPhase(subj, phaseKey);
+        if (!(h > 0)) return;
         days.forEach((day) => {
           const dTpl = tplDays.find((d) => d.day === day);
           if (!dTpl) return;
@@ -4954,20 +5557,32 @@
           if (!cd) return;
           const di = DAYS.indexOf(day);
           const dObj = dates.days[di] || dates.monday;
-          const h = subjHoursAtPhase(subj, phaseKey);
           const label = SUBJ_NAME[subj];
-          queues[subj].push({
-            subj, qid: fw.qid, spid: fw.spid, weekIdx, day, weekKey,
+          const baseText = `${label} ${fmt1(h)}h — ${cd}`;
+          const plan = courseDayPlanAt(subj, fw.qid, sp, weekIdx, day);
+          let tokens, course = false, reviewH = 0, plannedNames = [];
+          if (plan && plan.tokens.length) {
+            tokens = plan.tokens; course = true; reviewH = plan.reviewH; plannedNames = plan.plannedNames || [];
+          } else if (plan && plan.plannedNames && plan.plannedNames.length) {
+            tokens = [{ generic: true, chunkText: baseText, hours: h, subjectLabel: label }];
+          } else {
+            tokens = [{ generic: true, chunkText: baseText, hours: h, subjectLabel: label }];
+          }
+          queuePush(queues, subj, {
+            subj, baseSubj: subj, qid: fw.qid, spid: fw.spid, weekIdx, day, weekKey,
             itemId: `${weekKey}|${day}|b${bi}`,
             date: dObj, dateKey: dateKeyOf(dObj),
-            subjectLabel: label, hours: h,
-            text: `${label} ${fmt1(h)}h — ${cd}`
+            subjectLabel: label, hours: h, text: baseText,
+            head: `${label} ${fmt1(h)}h — `,
+            course, tokens, reviewH, plannedNames
           });
         });
       });
       // 탐구 격일 로테이션(1.0h 이하)일 때만 통합사회·통합과학도 과목 큐로 순연한다
       if (isInquiryRotation(phaseKey)) {
+        const hInq = alloc.inquiry;
         ['social', 'science'].forEach((subj) => {
+          if (!(hInq > 0)) return;
           const days = INQUIRY_ROT_DAYS[subj].filter((d) => academy.indexOf(d) < 0);
           days.forEach((day) => {
             const dTpl = tplDays.find((d) => d.day === day);
@@ -4979,53 +5594,222 @@
             const di = DAYS.indexOf(day);
             const dObj = dates.days[di] || dates.monday;
             const label = SUBJ_NAME[subj];
-            queues[subj].push({
-              subj, qid: fw.qid, spid: fw.spid, weekIdx, day, weekKey,
+            const baseText = `${label} ${fmt1(hInq)}h — [격일] ${cd}`;
+            const plan = courseDayPlanAt(subj, fw.qid, sp, weekIdx, day);
+            let tokens, course = false, reviewH = 0, plannedNames = [];
+            if (plan && plan.tokens.length) {
+              tokens = plan.tokens; course = true; reviewH = plan.reviewH; plannedNames = plan.plannedNames || [];
+            } else {
+              tokens = [{ generic: true, chunkText: baseText, hours: hInq, subjectLabel: label }];
+            }
+            queuePush(queues, subj, {
+              subj, baseSubj: subj, qid: fw.qid, spid: fw.spid, weekIdx, day, weekKey,
               itemId: `${weekKey}|${day}|b${bi}`,
               date: dObj, dateKey: dateKeyOf(dObj),
-              subjectLabel: label, hours: alloc.inquiry,
-              text: `${label} ${fmt1(alloc.inquiry)}h — [격일] ${cd}`
+              subjectLabel: label, hours: hInq, text: baseText,
+              head: `${label} ${fmt1(hInq)}h — [격일] `,
+              course, tokens, reviewH, plannedNames
             });
           });
         });
         const gs = effGrade(f.grades.social), gsc = effGrade(f.grades.science);
         const sSubj = gs > gsc ? 'social' : gsc > gs ? 'science' : null;
-        if (sSubj) {
+        if (sSubj && hInq > 0) {
           const nm = SUBJ_NAME[sSubj];
           const h1 = fmt1(alloc.inquiry);
           const sun = dates.days[6] || dates.monday;
-          queues[sSubj].push({
-            subj: sSubj, qid: fw.qid, spid: fw.spid, weekIdx, day: '일', weekKey,
+          const sunText = gs > gsc ? `${nm} ${h1}h — [격일] 일요일: 이번 주 약한 쪽(통합사회) 보강·복습` : `${nm} ${h1}h — [격일] 일요일: 이번 주 약한 쪽(통합과학) 보강·복습`;
+          queuePush(queues, sSubj, {
+            subj: sSubj, baseSubj: sSubj, qid: fw.qid, spid: fw.spid, weekIdx, day: '일', weekKey,
             itemId: `${weekKey}|일|inq`,
             date: sun, dateKey: dateKeyOf(sun),
-            subjectLabel: nm, hours: alloc.inquiry,
-            text: gs > gsc ? `${nm} ${h1}h — [격일] 일요일: 이번 주 약한 쪽(통합사회) 보강·복습` : `${nm} ${h1}h — [격일] 일요일: 이번 주 약한 쪽(통합과학) 보강·복습`
+            subjectLabel: nm, hours: alloc.inquiry, text: sunText,
+            head: '',
+            course: false, tokens: [{ generic: true, chunkText: sunText, hours: alloc.inquiry, subjectLabel: nm }], reviewH: 0, plannedNames: []
           });
         }
       }
     });
     const slotIndex = {};
     Object.keys(queues).forEach((subj) => {
+      if (!Array.isArray(queues[subj])) return;
       queues[subj].forEach((slot, k) => { slotIndex[slot.itemId] = { subj, k }; });
     });
     dominoCache = { sig, queues, slotIndex };
     return dominoCache;
   }
-  /* 과목 큐의 각 슬롯 상태(✕ / 밀림 / 순연) 계산 — ✕ 개수만큼 뒤 슬롯이 한 칸씩 밀린다 */
+  function groupLectureParts(tokens) {
+    const parts = [];
+    let cur = null;
+    (tokens || []).forEach((tk) => {
+      if (!tk || tk.generic) return;
+      if (cur && cur.cid === tk.cid && tk.n === cur.to + 1) { cur.to = tk.n; return; }
+      cur = { cid: tk.cid, short: tk.short, from: tk.n, to: tk.n };
+      parts.push(cur);
+    });
+    return parts;
+  }
+  function groupLectureTokens(tokens) {
+    return groupLectureParts(tokens).map((p) => `${p.short} ${courseRangeText(p.from, p.to)}`).join(' → ');
+  }
+  /* 완료분 뒤에 이어지는 남은 강의 텍스트 — 같은 강좌면 강좌명을 반복하지 않는다 */
+  function restAfterParts(restTokens, doneParts) {
+    const rp = groupLectureParts(restTokens);
+    if (!rp.length) return '';
+    const lastDone = doneParts && doneParts.length ? doneParts[doneParts.length - 1] : null;
+    if (rp.length === 1 && lastDone && rp[0].short === lastDone.short) return courseRangeText(rp[0].from, rp[0].to);
+    return rp.map((p) => `${p.short} ${courseRangeText(p.from, p.to)}`).join(' → ');
+  }
+  function slotCourseSuffix(slot) {
+    const lbl = REVIEW_LABEL[slot.baseSubj] || REVIEW_LABEL[slot.subj] || '복습';
+    let out = ` · ${lbl} ${fmt1(slot.reviewH)}h`;
+    if (slot.plannedNames && slot.plannedNames.length) out += ` / 병행: ${slot.plannedNames.join(' · ')}`;
+    return out;
+  }
+  function courseWindowText(slot, win) {
+    const real = (win || []).filter((tk) => tk && !tk.generic);
+    if (!real.length) return slot.text;
+    return slot.head + groupLectureTokens(real) + slotCourseSuffix(slot);
+  }
+  function tokenSourceIndex(q, tokenIdx) {
+    for (let i = 0; i < q.length; i++) {
+      if (q[i].cap > 0 && tokenIdx >= q[i].tStart && tokenIdx < q[i].tStart + q[i].cap) return i;
+    }
+    return -1;
+  }
+  /* 과목 큐의 각 슬롯 상태(✕ / △ 부분 / 밀림 / 순연)와 재편성된 콘텐츠를 계산한다 */
   function dominoKindsFor(queues, subj) {
     const q = queues[subj] || [];
+    const stream = (queues.tokensBySubj && queues.tokensBySubj[subj]) || [];
     const out = [];
-    let missBefore = 0;
-    q.forEach((slot, k) => {
+    let cursor = 0;
+    let prevDeficit = null;   // { slot, e, kind, start }
+    let pendingCarry = null;  // 비율 △로 남은 분량 { slot, ratio, hours }
+    for (let k = 0; k < q.length; k++) {
+      const slot = q[k];
       const own = markOfSlot(slot);
-      const effIdx = k - missBefore;
-      const src = q[effIdx] || slot;
+      const part = partialOfSlot(slot);
+      const cap = slot.cap;
+      const start = cursor;
+      const win = stream.slice(start, start + cap);
       let kind = null;
-      if (own === 'miss') kind = 'miss';
-      else if (missBefore > 0) kind = (markOfSlot(q[effIdx]) === 'miss') ? 'moved' : 'shifted';
-      out.push({ slot, own, effIdx, src, kind });
-      if (own === 'miss') missBefore++;
-    });
+      let e = cap;
+      let content = { text: slot.text, hours: slot.hours, subjectLabel: slot.subjectLabel };
+
+      if (slot.course) {
+        if (own === 'miss') {
+          e = 0; kind = 'miss';
+        } else if (own === 'half' && part && part.mode !== 'ratio') {
+          const doneCount = Math.max(1, Math.min(Math.max(1, cap - 1), Number(part.doneCount) || Math.floor(cap / 2)));
+          e = doneCount;
+          if (e < cap) {
+            kind = 'partial';
+            const doneParts = groupLectureParts(win.slice(0, e));
+            const doneFull = doneParts.map((p) => `${p.short} ${courseRangeText(p.from, p.to)}`).join(' → ');
+            const doneShort = doneParts.map((p) => courseRangeText(p.from, p.to)).join(' → ');
+            const restTxt = restAfterParts(win.slice(e), doneParts);
+            content = {
+              text: slot.head + `${doneFull} 완료 · ${restTxt} 이월` + slotCourseSuffix(slot),
+              hours: slot.hours, subjectLabel: slot.subjectLabel,
+              partialBadge: `${doneShort} 완료 · ${restTxt} 이월`, partialRange: restTxt
+            };
+          }
+        } else if (own === 'half' && part && part.mode === 'ratio') {
+          const ratio = Math.max(0.05, Math.min(0.95, Number(part.ratio) || 0.5));
+          const pct = Math.round(ratio * 100);
+          kind = 'partial';
+          content = {
+            text: slot.text + ` · ${pct}% 완료 · ${100 - pct}% 이월`,
+            hours: slot.hours, subjectLabel: slot.subjectLabel,
+            partialBadge: `${pct}% 완료 · ${100 - pct}% 이월`, ratioPartial: true
+          };
+          pendingCarry = { slot, ratio, hours: slot.hours };
+        } else if (own === 'half' && !part) {
+          const dc = Math.floor(cap / 2);
+          e = dc; kind = 'partial';
+          const doneParts = groupLectureParts(win.slice(0, dc));
+          const doneFull = doneParts.map((p) => `${p.short} ${courseRangeText(p.from, p.to)}`).join(' → ');
+          const doneShort = doneParts.map((p) => courseRangeText(p.from, p.to)).join(' → ');
+          const restTxt = restAfterParts(win.slice(dc), doneParts);
+          content = {
+            text: slot.head + `${doneFull} 완료 · ${restTxt} 이월` + slotCourseSuffix(slot),
+            hours: slot.hours, subjectLabel: slot.subjectLabel,
+            partialBadge: `${doneShort} 완료 · ${restTxt} 이월`
+          };
+        }
+      } else {
+        if (own === 'miss') { e = 0; kind = 'miss'; }
+        else if (own === 'half') {
+          const ratio = part && part.mode === 'ratio' ? Math.max(0.05, Math.min(0.95, Number(part.ratio) || 0.5)) : 0.5;
+          const pct = Math.round(ratio * 100);
+          kind = 'partial';
+          content = {
+            text: slot.text + ` · ${pct}% 완료 · ${100 - pct}% 이월`,
+            hours: slot.hours, subjectLabel: slot.subjectLabel,
+            partialBadge: `${pct}% 완료 · ${100 - pct}% 이월`, ratioPartial: true
+          };
+          pendingCarry = { slot, ratio, hours: slot.hours };
+        }
+      }
+
+      if (!kind && cap > 0) {
+        if (prevDeficit && start < prevDeficit.slot.tStart + prevDeficit.slot.cap && start >= prevDeficit.slot.tStart) {
+          const src = prevDeficit.slot;
+          kind = 'moved';
+          if (slot.course) content = { text: courseWindowText(slot, win), hours: slot.hours, subjectLabel: slot.subjectLabel };
+          else if (win[0] && win[0].generic) content = { text: win[0].chunkText, hours: win[0].hours, subjectLabel: win[0].subjectLabel || slot.subjectLabel };
+          const dmg = prevDeficit.kind === 'partial' ? '이월' : '밀림';
+          let fromExtra = '';
+          if (prevDeficit.kind === 'partial' && src.course) {
+            const rest = stream.slice(src.tStart + prevDeficit.e, src.tStart + src.cap);
+            const srcParts = groupLectureParts(stream.slice(src.tStart, src.tStart + src.cap));
+            fromExtra = ` · ${restAfterPartsFromParts(groupLectureParts(rest), srcParts)} 이월`;
+          } else if (prevDeficit.kind === 'partial') {
+            const ratio = prevDeficit.ratio || 0.5;
+            fromExtra = ` · ${Math.round((1 - ratio) * 100)}% 분량 이월`;
+          }
+          content.dominoLabel = dmg;
+          content.dominoFrom = `${src.day}요일(${mdText(src.date)})에서${fromExtra}`;
+        } else if (start !== slot.tStart) {
+          const si = tokenSourceIndex(q, start);
+          const src = q[si] || slot;
+          if (si >= 0 && si < k) {
+            kind = 'shifted';
+            if (slot.course) content = { text: courseWindowText(slot, win), hours: slot.hours, subjectLabel: slot.subjectLabel };
+            else if (win[0] && win[0].generic) content = { text: win[0].chunkText, hours: win[0].hours, subjectLabel: win[0].subjectLabel || slot.subjectLabel };
+            content.dominoLabel = '순연';
+            content.dominoFrom = `${src.day}요일(${mdText(src.date)})에서`;
+          }
+        }
+      }
+
+      if (pendingCarry && kind !== 'partial' && kind !== 'miss') {
+        const prev = pendingCarry;
+        const remPct = Math.round((1 - prev.ratio) * 100);
+        const shortPrev = prev.slot.text.replace(/^.*?—\s*/, '');
+        if (kind !== 'moved' && kind !== 'shifted') kind = 'moved';
+        content.text = `△ 이월 ${remPct}% (${prev.slot.day}요일): ${shortPrev} → ${content.text}`;
+        content.hours = round1((Number(content.hours) || 0) + (Number(prev.hours) || 0) * (1 - prev.ratio));
+        content.dominoLabel = content.dominoLabel || '이월';
+        content.dominoFrom = content.dominoFrom || `${prev.slot.day}요일(${mdText(prev.slot.date)})에서 · ${remPct}% 분량 이월`;
+        pendingCarry = null;
+      }
+
+      out.push({ slot, own, kind, content, e, start });
+
+      if (kind === 'miss') {
+        prevDeficit = { slot, e: 0, kind: 'miss', start, ratio: null };
+      } else if (kind === 'partial' && slot.course && !content.ratioPartial) {
+        prevDeficit = { slot, e, kind: 'partial', start, ratio: null };
+      } else if (kind === 'partial') {
+        prevDeficit = null;
+      } else if (kind === null) {
+        prevDeficit = null;
+      } else if (prevDeficit && !(start + e < prevDeficit.slot.tStart + prevDeficit.slot.cap && start + e >= prevDeficit.slot.tStart)) {
+        prevDeficit = null;
+      }
+      cursor = start + e;
+    }
     return out;
   }
   function applyDominoToPlan(plan) {
@@ -5040,31 +5824,73 @@
         if (!ref) return;
         const e = kinds[ref.subj] && kinds[ref.subj][ref.k];
         if (!e) return;
-        const src = e.src;
-        it.text = src.text;
-        it.hours = src.hours;
-        it.subjectLabel = src.subjectLabel;
+        if (e.content) {
+          it.text = e.content.text;
+          it.hours = e.content.hours;
+          if (e.content.subjectLabel) it.subjectLabel = e.content.subjectLabel;
+        }
         if (e.kind === 'miss') {
           const nextSlot = (dc.queues[ref.subj] || [])[ref.k + 1] || null;
           it.domino = 'miss';
           it.movedOut = true;
           it.dominoLabel = nextSlot ? `→ ${mdText(nextSlot.date)}(${nextSlot.day})로 밀림` : '→ 다음 과목날로 밀림';
+        } else if (e.kind === 'partial') {
+          it.domino = 'partial';
+          it.partialBadge = e.content.partialBadge || '일부 완료 · 나머지 이월';
         } else if (e.kind === 'moved') {
           it.domino = 'moved';
-          it.dominoLabel = '밀림';
-          it.dominoFrom = `${src.day}요일(${mdText(src.date)})에서`;
+          it.dominoLabel = e.content.dominoLabel || '밀림';
+          it.dominoFrom = e.content.dominoFrom || '';
         } else if (e.kind === 'shifted') {
           it.domino = 'shifted';
-          it.dominoLabel = '순연';
-          it.dominoFrom = `${src.day}요일(${mdText(src.date)})에서`;
+          it.dominoLabel = e.content.dominoLabel || '순연';
+          it.dominoFrom = e.content.dominoFrom || '';
         }
       });
     });
+    /* v15 — 과목 큐에 없는 항목(탐구 일일 블록·회복·복습 등): 비율 △면 남은 분량을 같은 과목의 다음 날 앞에 붙인다 */
+    const pCur = progressStore[plan.key];
+    if (pCur && pCur.partial) {
+      const carryQueue = [];
+      plan.days.forEach((d, di) => {
+        (d.items || []).forEach((it) => {
+          if (dc.slotIndex[it.id]) return;
+          const part = pCur.partial[it.id];
+          if (taskMarkOf(pCur, it.id) !== 'half' || !part) return;
+          const ratio = part.mode === 'lecture' ? 0.5 : Math.max(0.05, Math.min(0.95, Number(part.ratio) || 0.5));
+          const pct = Math.round(ratio * 100);
+          const badge = `${pct}% 완료 · ${100 - pct}% 이월`;
+          it.domino = 'partial';
+          it.partialBadge = badge;
+          if (it.text.indexOf('% 완료') < 0) it.text = `${it.text} · ${badge}`;
+          carryQueue.push({
+            dayIdx: di, subject: it.subject, hourPart: round1((Number(it.hours) || 0) * (1 - ratio)),
+            pct, srcDay: d.day, body: it.text.replace(/^.*?—\s*/, '').replace(new RegExp(' · ' + pct + '% 완료.*$'), '')
+          });
+        });
+      });
+      carryQueue.forEach((c) => {
+        for (let dj = c.dayIdx + 1; dj < plan.days.length; dj++) {
+          const d2 = plan.days[dj];
+          if (d2.academy) continue;
+          const targets = (d2.items || []).filter((x) => !x.movedOut && x.subject === c.subject && !dc.slotIndex[x.id]);
+          if (!targets.length) continue;
+          const t = targets[0];
+          if (t.domino === 'moved' || t.domino === 'shifted') break;
+          t.text = `△ 이월 ${100 - c.pct}% (${c.srcDay}요일): ${c.body} → ${t.text}`;
+          t.hours = round1((Number(t.hours) || 0) + c.hourPart);
+          t.domino = 'moved';
+          t.dominoLabel = '이월';
+          t.dominoFrom = `${c.srcDay}요일에서 · ${100 - c.pct}% 분량 이월`;
+          break;
+        }
+      });
+    }
     return plan;
   }
-  /* 주간 상태바용 집계: 이번 주 ✕ 수 · 다음 주로 순연된 슬롯 수 · 전체 ✕ 수 */
+  /* 주간 상태바용 집계: 이번 주 ✕/△ 수 · 이번 주·다음 주 순연 수 · 전체 ✕/△ 수 */
   function dominoSummary(plan) {
-    const out = { thisWeekMiss: 0, thisWeekShift: 0, nextWeekShift: 0, totalMiss: 0, active: state.autoCarry !== false };
+    const out = { thisWeekMiss: 0, thisWeekPartial: 0, thisWeekShift: 0, nextWeekShift: 0, totalMiss: 0, totalPartial: 0, active: state.autoCarry !== false };
     if (!plan || plan.track !== 'csat' || !DB) return out;
     const dc = dominoQueues();
     const flat = yearFlatWeeks();
@@ -5072,16 +5898,19 @@
     const nextFlat = (curIdx >= 0 && curIdx + 1 < flat.length) ? flat[curIdx + 1] : null;
     const nextKey = nextFlat ? `csat|${nextFlat.qid}|${nextFlat.spid}|${nextFlat.weekIdx}` : null;
     Object.keys(dc.queues).forEach((subj) => {
+      if (!Array.isArray(dc.queues[subj])) return;
       const list = dominoKindsFor(dc.queues, subj);
       list.forEach((e) => {
         if (e.own === 'miss') {
           out.totalMiss++;
           if (e.slot.weekKey === plan.key) out.thisWeekMiss++;
         }
-        if (e.slot.weekKey === plan.key && (e.kind === 'moved' || e.kind === 'shifted')) out.thisWeekShift++;
-        if (nextKey && e.slot.weekKey === nextKey && (e.kind === 'moved' || e.kind === 'shifted')) {
-          out.nextWeekShift++;
+        if (e.own === 'half' && partialOfSlot(e.slot) && e.kind === 'partial') {
+          out.totalPartial++;
+          if (e.slot.weekKey === plan.key) out.thisWeekPartial++;
         }
+        if (e.slot.weekKey === plan.key && (e.kind === 'moved' || e.kind === 'shifted')) out.thisWeekShift++;
+        if (nextKey && e.slot.weekKey === nextKey && (e.kind === 'moved' || e.kind === 'shifted')) out.nextWeekShift++;
       });
     });
     return out;
@@ -5092,14 +5921,68 @@
       const p = progressStore[k];
       if (!p || !p.mark) return;
       Object.keys(p.mark).forEach((id) => {
-        if (p.mark[id] === 'miss') { delete p.mark[id]; n++; }
+        const hasPart = p.partial && p.partial[id];
+        if (p.mark[id] === 'miss' || (p.mark[id] === 'half' && hasPart)) { delete p.mark[id]; n++; }
+        if (hasPart) delete p.partial[id];
       });
-      // 예전 v7 재조정 잔여 데이터도 함께 원복
       if (p.movedOut && Object.keys(p.movedOut).length) { p.movedOut = {}; p.extras = {}; p.carry = []; }
     });
     if (n > 0) saveProgress();
     return n;
   }
+  /* v15 — 연간 완주율: 전체 강의 토큰 중 완료(○ 100% · △ 비율)한 강수 */
+  function annualProgress() {
+    if (!DB) return { pct: 0, done: 0, total: 0, totalSlots: 0, doneSlots: 0 };
+    let done = 0, total = 0, doneSlots = 0, totalSlots = 0;
+    let dc = null;
+    try { dc = dominoQueues(); } catch (e) { dc = null; }
+    if (!dc) return { pct: 0, done: 0, total: 0, totalSlots: 0, doneSlots: 0 };
+    ['korean', 'math', 'english', 'social', 'science'].forEach((subj) => {
+      const q = dc.queues[subj] || [];
+      q.forEach((slot) => {
+        const cap = slot.course ? slot.cap : 1;
+        total += cap; totalSlots += 1;
+        const p = progressStore[slot.weekKey];
+        if (!p) return;
+        const frac = taskFractionOf(p, slot.itemId);
+        if (frac > 0) { done += cap * frac; doneSlots += frac >= 1 ? 1 : 0; }
+      });
+    });
+    const d = Math.round(done * 10) / 10;
+    return { pct: total > 0 ? Math.round(done / total * 100) : 0, done: d, total, totalSlots, doneSlots };
+  }
+  /* v15 — 연속 학습(스트릭): 오늘(아직 안 했으면 어제)부터 거꾸로 ○/△ 기록이 이어진 날 수 */
+  function studyStreak() {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    let streak = 0;
+    for (let i = 0; i < 400; i++) {
+      const d = addDaysDate(today, -i);
+      const cp = calendarPosition(d);
+      const wk = `csat|${cp.quarter}|${cp.subperiod}|${cp.weekIdx}`;
+      const p = progressStore[wk];
+      const dayName = DAYS[cp.dayIdx];
+      let active = false;
+      if (p && p.mark) {
+        Object.keys(p.mark).forEach((id) => {
+          if (id.indexOf(`|${dayName}|`) >= 0) {
+            const m = p.mark[id];
+            if (m === 'done' || m === 'half') active = true;
+          }
+        });
+      }
+      if (active) streak++;
+      else if (i === 0) continue;
+      else break;
+    }
+    return streak;
+  }
+  /* v15 — 이번 주 밀림 현황(✕ N · △ M)과 정상 여부 */
+  function weekShiftStatus(plan) {
+    const dom = dominoSummary(plan);
+    const miss = dom.thisWeekMiss || 0, part = dom.thisWeekPartial || 0;
+    return { miss, part, total: miss + part, normal: (miss + part) === 0 };
+  }
+
   /* 오늘 기준 요약(홈 화면용). 현재 탐색 위치(state)는 건드리지 않는다. */
   function todaySnapshot() {
     const cp = calendarPosition();
@@ -5117,10 +6000,11 @@
     const day = disp[cp.dayIdx] || disp[0] || { items: [] };
     const activeItems = (day.items || []).filter((it) => !it.movedOut);
     const totalH = round1(activeItems.reduce((a, it) => a + (Number(it.hours) || 0), 0));
-    let doneH = 0;
+    let doneH = 0, doneCount = 0;
     activeItems.forEach((it) => {
-      const m = taskMarkOf(p, it.id);
-      doneH += (Number(it.hours) || 0) * (m === 'done' ? 1 : m === 'half' ? 0.5 : 0);
+      const fr = taskFractionOf(p, it.id);
+      doneH += (Number(it.hours) || 0) * fr;
+      if (fr > 0) doneCount++;
     });
     doneH = round1(doneH);
     const lc = calendarDatesForWeek(cp.quarter, cp.subperiod, cp.weekIdx);
@@ -5130,8 +6014,9 @@
       qid: cp.quarter, spid: cp.subperiod, weekIdx: cp.weekIdx, dayIdx: cp.dayIdx,
       weekLabel: `${cp.quarter} · ${sp ? sp.label : ''} ${week.week}주차 · ${DAYS[cp.dayIdx]}`,
       day: DAYS[cp.dayIdx], date: lc.days[cp.dayIdx] || lc.monday,
-      totalH, doneH, itemCount: activeItems.length,
-      misses: dom.thisWeekMiss, totalMiss: dom.totalMiss
+      totalH, doneH, itemCount: activeItems.length, doneCount,
+      misses: dom.thisWeekMiss, partials: dom.thisWeekPartial,
+      totalMiss: dom.totalMiss, totalPartial: dom.totalPartial
     };
     state.quarter = saved.quarter; state.subperiod = saved.subperiod; state.weekIdx = saved.weekIdx;
     state.day = saved.day; state.dayPicked = saved.dayPicked; state.dayStamp = saved.dayStamp;
@@ -5151,9 +6036,14 @@
     if (mark === 'done') p.checked[id] = true; else delete p.checked[id];
   }
   function taskCounts(p, items) {
-    let done = 0, half = 0, miss = 0;
-    (items || []).forEach((it) => { const m = taskMarkOf(p, it.id); if (m === 'done') done++; else if (m === 'half') half++; else if (m === 'miss') miss++; });
-    return { done, half, miss, total: (items || []).length, score: done + half * 0.5 };
+    let done = 0, half = 0, miss = 0, score = 0;
+    (items || []).forEach((it) => {
+      const m = taskMarkOf(p, it.id);
+      if (m === 'done') { done++; score += 1; }
+      else if (m === 'half') { half++; score += taskFractionOf(p, it.id); }
+      else if (m === 'miss') miss++;
+    });
+    return { done, half, miss, total: (items || []).length, score: Math.round(score * 100) / 100 };
   }
   function fmtHalf(x) { const v = Math.round(x * 10) / 10; return Number.isInteger(v) ? String(v) : v.toFixed(1); }
   function taskCheckSymbol(mark) {
@@ -5247,7 +6137,7 @@
       const h = Number(it.hours) || 0;
       const m = taskMarkOf(p, it.id);
       g.hours += h;
-      g.done += h * (m === 'done' ? 1 : m === 'half' ? 0.5 : 0);
+      g.done += h * taskFractionOf(p, it.id);
       g.marks.push(m);
     });
     const total = round1(groups.reduce((a, g) => a + g.hours, 0));
@@ -5271,7 +6161,7 @@
       return `<li data-testid="donut-legend-${esc(g.key)}"><span class="v9-dl-dot" style="background:${g.color}"></span><span class="v9-dl-name">${esc(g.name)}</span><span class="v9-dl-h">${fmt1(g.hours)}h · ${pct}%</span>${st}</li>`;
     }).join('');
     return `<div class="card v9-donutcard" data-testid="weekly-donut">
-      <div class="v9-donut-head"><div class="section-title">${I.chart} 오늘 공부 시간 — 원형 표</div><span class="v9-donut-sub">○100% · △50%</span></div>
+      <div class="v9-donut-head"><div class="section-title">${I.chart} 오늘 공부 시간 — 원형 표</div><span class="v9-donut-sub">○100% · △완료 비율</span></div>
       <div class="v9-donut-body">
         <div class="v9-donut-svgwrap">
           <svg viewBox="0 0 120 120" class="v9-donut-svg" role="img" aria-label="오늘 과목별 공부 시간 원형 차트">
@@ -5334,6 +6224,297 @@
       </div>
       <button type="button" class="btn btn-ghost btn-sm v9-yp-today" data-action="week-today" data-testid="weekly-today-btn">오늘로 돌아가기 · ${mdText(cal.today)} (${DAYS[cal.cp.dayIdx]})</button>
     </div>`;
+  }
+
+  /* =========================================================
+     VIEW: mock (v15 모고 관리 — 기록·SVG 추이·이유별 분석·커리/시간 반영)
+     ========================================================= */
+  let mockDraft = null;
+  let weeklyAllocOpen = false;
+  function freshMockDraft() {
+    return { preset: MOCK_PRESETS[0], customName: '', reasons: {}, memo: '' };
+  }
+  function mockDeltaBadge(cur, prev) {
+    if (!prev) return '';
+    const d = Number(prev) - Number(cur); // 등급 숫자가 작아지면 상승
+    if (d > 0) return `<span class="md-delta up" data-testid="mock-delta-up">↑${d}</span>`;
+    if (d < 0) return `<span class="md-delta down" data-testid="mock-delta-down">↓${-d}</span>`;
+    return `<span class="md-delta flat" data-testid="mock-delta-flat">−</span>`;
+  }
+  function mockSubjectAnalysis(rec, prevRec) {
+    const out = [];
+    MOCK_SUBJ_KEYS.forEach((k) => {
+      const sc = rec && rec.scores ? rec.scores[k] : null;
+      if (!sc || !(Number(sc.grade) > 0)) return;
+      const g = Number(sc.grade);
+      let pg = 0, source = '';
+      if (prevRec && prevRec.scores && prevRec.scores[k] && Number(prevRec.scores[k].grade) > 0) {
+        pg = Number(prevRec.scores[k].grade); source = '직전 모고';
+      } else {
+        const dg = Number(state.form.grades && state.form.grades[k]);
+        if (dg > 0) { pg = dg; source = '진단 등급'; }
+      }
+      const delta = pg ? pg - g : 0; // +면 상승
+      const tags = (rec.reasons && rec.reasons[k]) || [];
+      const has = (t) => tags.indexOf(t) >= 0;
+      let comment = '', boost = false, mode = 'keep';
+      if (has('개념·이해 부족')) {
+        comment = `개념 구멍이 드러난 거야${delta < 0 ? ` (${source} 대비 ${-delta}등급 하락)` : ''}. 시간 +0.5h 보강하고 개념/기출 단계로 살짝 당기자.`;
+        boost = true; mode = 'boost';
+      } else if (has('독해·자료 미숙')) {
+        comment = '문풀 양보다 선지 근거·자료 해석 복기에 시간 더 써.';
+      } else if (has('실수·계산') || has('시간 부족')) {
+        comment = '개념으로 돌아가지 마. 기출 타임어택이랑 실모 오답 체크부터 잡아.';
+      } else if (has('컨디션·긴장')) {
+        comment = '그날 컨디션 탓이면 루틴은 그대로 유지해. 다음 시험 시간 배분만 다시 점검하자.';
+      } else if (delta < 0) {
+        comment = `${source} 대비 ${-delta}등급 내려갔어. 오답 원인을 태그로 적어 두면 다음 커리에 바로 반영할게.`;
+      } else if (delta > 0) {
+        comment = `${source} 대비 ${delta}등급 올랐어. 지금 루틴 그대로 유지해.`;
+      } else {
+        comment = '등급 유지. 약점 단원만 짚어서 다음 시험에 확실히 올려.';
+      }
+      out.push({
+        key: k, label: MOCK_SUBJ_LABEL[k], grade: g, prevGrade: pg, delta, deltaText: delta > 0 ? `↑${delta}` : delta < 0 ? `↓${-delta}` : '−',
+        tags, comment, boost, mode, source
+      });
+    });
+    return out;
+  }
+  function mockChartHTML(records, subj) {
+    const pts = [];
+    records.forEach((r) => {
+      const sc = r.scores && r.scores[subj];
+      if (sc && Number(sc.grade) > 0) pts.push({ rec: r, g: Number(sc.grade) });
+    });
+    if (!pts.length) {
+      return `<div class="mock-chart-empty" data-testid="mock-chart-empty">아직 ${MOCK_SUBJ_LABEL[subj]} 기록이 없어요. 모고를 저장하면 여기에 추이 그래프가 그려져요.</div>`;
+    }
+    const W = 320, H = 150, padL = 28, padR = 16, padT = 18, padB = 28;
+    const x = (i) => pts.length === 1 ? W / 2 : padL + (W - padL - padR) * (i / (pts.length - 1));
+    const y = (g) => padT + (Math.max(1, Math.min(9, g)) - 1) / 8 * (H - padT - padB);
+    const grid = [1, 3, 5, 7, 9].map((g) => `<line x1="${padL - 4}" x2="${W - padR}" y1="${y(g).toFixed(1)}" y2="${y(g).toFixed(1)}" stroke="#E5E9F2" stroke-width="1"/><text x="${padL - 10}" y="${(y(g) + 3.5).toFixed(1)}" text-anchor="end" class="mc-gridt">${g}</text>`).join('');
+    const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(p.g).toFixed(1)}`).join(' ');
+    const line = pts.length > 1 ? `<path d="${d}" fill="none" stroke="#2563EB" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" data-testid="mock-chart-line"/>` : '';
+    const dots = pts.map((p, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.g).toFixed(1)}" r="4.6" fill="#2563EB" stroke="#fff" stroke-width="2" data-testid="mock-point-${i}"/><text x="${x(i).toFixed(1)}" y="${(y(p.g) - 9).toFixed(1)}" text-anchor="middle" class="mc-val">${p.g}</text><text x="${x(i).toFixed(1)}" y="${H - 9}" text-anchor="middle" class="mc-x">${esc(String(p.rec.date || '').slice(5).replace('-', '/'))}</text>`).join('');
+    const last = pts[pts.length - 1].g;
+    const first = pts[0].g;
+    const totalD = first - last;
+    const trendTxt = pts.length > 1 ? (totalD > 0 ? `↑${totalD} 상승` : totalD < 0 ? `↓${-totalD} 하락` : '− 유지') : '첫 기록';
+    return `<div class="mock-chart" data-testid="mock-chart" data-subj="${subj}">
+      <svg viewBox="0 0 ${W} ${H}" class="mock-svg" role="img" aria-label="${MOCK_SUBJ_LABEL[subj]} 등급 추이 그래프 — 1등급이 위" data-testid="mock-chart-svg">
+        ${grid}${line}${dots}
+      </svg>
+      <div class="mock-chart-legend" data-testid="mock-chart-legend"><span>${MOCK_SUBJ_LABEL[subj]} · 기록 ${pts.length}건 · 최근 ${last}등급</span><span class="mcl-trend ${totalD > 0 ? 'up' : totalD < 0 ? 'down' : 'flat'}" data-testid="mock-chart-trend">${trendTxt}</span></div>
+    </div>`;
+  }
+  function readMockForm() {
+    const presetEl = $('#mock-preset');
+    const customEl = $('#mock-custom-name');
+    const preset = presetEl ? presetEl.value : MOCK_PRESETS[0];
+    const name = (preset === '__custom__' ? (customEl ? customEl.value.trim() : '') : preset) || (customEl ? customEl.value.trim() : '');
+    const dateEl = $('#mock-date');
+    const date = (dateEl && dateEl.value) ? dateEl.value : todayStamp();
+    const scores = {}; const reasons = {};
+    MOCK_SUBJ_KEYS.forEach((k) => {
+      const gEl = $('#mock-grade-' + k);
+      const sEl = $('#mock-score-' + k);
+      const g = gEl ? Number(gEl.value) : 0;
+      const sc = sEl && sEl.value !== '' ? Number(sEl.value) : null;
+      if (g > 0) scores[k] = { grade: g, score: (sc === null || isNaN(sc)) ? null : sc };
+      if (mockDraft && mockDraft.reasons && mockDraft.reasons[k] && mockDraft.reasons[k].length) reasons[k] = mockDraft.reasons[k].slice();
+    });
+    const memoEl = $('#mock-memo');
+    const memo = memoEl ? String(memoEl.value || '').slice(0, 100) : '';
+    return { name, date, scores, reasons, memo };
+  }
+  function saveMockRecord() {
+    if (!mockDraft) mockDraft = freshMockDraft();
+    const data = readMockForm();
+    if (!data.name) { toast('시험명을 골라 주거나 직접 입력해 주세요.', 2600); return; }
+    if (!Object.keys(data.scores).length) { toast('과목을 최소 1개는 등급과 함께 넣어 주세요.', 2600); return; }
+    const arr = loadMocks();
+    arr.push({ id: 'mk|' + Date.now() + '|' + Math.floor(Math.random() * 1000), name: data.name, date: data.date, createdAt: Date.now(), scores: data.scores, reasons: data.reasons, memo: data.memo });
+    saveMocks(arr);
+    mockDraft = freshMockDraft();
+    rerender(false);
+    window.scrollTo(0, 0);
+    toast('모고 기록을 저장했어요. 추이 그래프와 분석이 바로 갱신됐어요.', 2800);
+  }
+  function deleteMockRecord(id) {
+    const arr = loadMocks().filter((r) => r.id !== id);
+    saveMocks(arr);
+    rerender(true);
+    toast('모고 기록 1건을 지웠어요.', 2200);
+  }
+  function applyMockAdjustment() {
+    const arr = mockSorted();
+    if (!arr.length) return;
+    const last = arr[arr.length - 1];
+    const prev = arr.length > 1 ? arr[arr.length - 2] : null;
+    const analyses = mockSubjectAnalysis(last, prev);
+    const boosts = analyses.filter((a) => a.boost);
+    if (!boosts.length) { toast('시간 보강이 필요한 과목(개념·이해 부족)이 없어요.', 2600); return; }
+    const prevSnapshot = state.form.customAlloc ? clone(state.form.customAlloc) : null;
+    const changeLines = [];
+    const curPhaseKey = PHASE_BY_SUB[currentCsat().sp.id];
+    Object.keys(PHASE_BY_SUB).forEach((spid) => {
+      const phaseKey = PHASE_BY_SUB[spid];
+      const cur = computeAllocation(phaseKey, state.form);
+      const v = { korean: cur.v.korean, math: cur.v.math, english: cur.v.english, inquiry: cur.v.inquiry };
+      const off = [];
+      ALLOC_KEYS.forEach((k) => { if (!(v[k] > 0)) { v[k] = 0; off.push(k); } });
+      boosts.forEach((b) => {
+        let k = b.key;
+        if (k === 'social' || k === 'science') k = 'inquiry';
+        if (ALLOC_KEYS.indexOf(k) < 0) return;
+        const before = v[k];
+        v[k] = round1(v[k] + 0.5);
+        const gradeRank = (x) => {
+          if (x === 'inquiry') return Math.max(effGrade(state.form.grades.social), effGrade(state.form.grades.science));
+          return effGrade(state.form.grades[x]);
+        };
+        const cands = ALLOC_KEYS.filter((x) => x !== k && off.indexOf(x) < 0 && v[x] - 0.5 >= 0.5)
+          .sort((a2, b2) => (gradeRank(a2) - gradeRank(b2)) || (v[b2] - v[a2]));
+        if (cands.length) {
+          const donor = cands[0];
+          v[donor] = round1(v[donor] - 0.5);
+          if (phaseKey === curPhaseKey) {
+            changeLines.push({ subj: k, plus: round1(v[k] - before), donor, donorMinus: 0.5, name: ALLOC_GROUP_META[k].name, donorName: ALLOC_GROUP_META[donor].name });
+          }
+        }
+      });
+      if (!state.form.customAlloc) state.form.customAlloc = {};
+      state.form.customAlloc[phaseKey] = { v, off };
+    });
+    const seen = {}; const uniq = [];
+    changeLines.forEach((c) => { const key = `${c.subj}|${c.donor}`; if (seen[key]) return; seen[key] = 1; uniq.push(c); });
+    const summaryBits = uniq.map((c) => `${c.name} +${fmt1(c.plus)}h · ${c.donorName} −${fmt1(c.donorMinus)}h`);
+    if (!summaryBits.length) {
+      // 보강 과목이 꺼져 있어 시간을 못 옮긴 경우 — 과목을 켜 두라고 안내
+      state.form.customAlloc = prevSnapshot ? clone(prevSnapshot) : null;
+      toast('보강할 과목이 꺼져 있어 시간을 옮기지 못했어요. 과목 토글을 켜고 다시 눌러 주세요.', 3200);
+      return;
+    }
+    const boostNames = boosts.map((b) => b.label).join('·');
+    state.mockAdjust = {
+      active: true, appliedAt: todayStamp(),
+      boostKeys: boosts.map((b) => b.key),
+      summary: `${boostNames} 보강 — ${summaryBits.join(' / ')}`,
+      prevCustomAlloc: prevSnapshot
+    };
+    dominoCache = null;
+    saveState();
+    rerender(true);
+    toast('모고 분석을 커리·시간 배분에 반영했어요. 플래너·로드맵·홈에 표시돼요.', 3200);
+  }
+  function undoMockAdjustment() {
+    const a = state.mockAdjust;
+    if (!a || !a.active) return;
+    state.form.customAlloc = a.prevCustomAlloc ? clone(a.prevCustomAlloc) : null;
+    state.mockAdjust = null;
+    dominoCache = null;
+    saveState();
+    rerender(true);
+    toast('모고 분석 반영을 되돌렸어요. 원래 시간 배분으로 돌아왔어요.', 2600);
+  }
+  function renderMock() {
+    const records = mockSorted();
+    if (!mockDraft) mockDraft = freshMockDraft();
+    const mfilter = MOCK_SUBJ_KEYS.indexOf(state.mockFilter) >= 0 ? state.mockFilter : 'math';
+    const latest = records.length ? records[records.length - 1] : null;
+    const prevRec = records.length > 1 ? records[records.length - 2] : null;
+    const analyses = latest ? mockSubjectAnalysis(latest, prevRec) : [];
+    const boosts = analyses.filter((a) => a.boost);
+
+    const recList = records.slice().reverse().map((r, ri) => {
+      const oi = records.length - 1 - ri;
+      const prev = oi > 0 ? records[oi - 1] : null;
+      const chips = MOCK_SUBJ_KEYS.map((k) => {
+        const sc = r.scores && r.scores[k];
+        if (!sc || !(Number(sc.grade) > 0)) return '';
+        const pg = prev && prev.scores && prev.scores[k] && Number(prev.scores[k].grade) > 0 ? Number(prev.scores[k].grade) : 0;
+        const tagList = (r.reasons && r.reasons[k]) || [];
+        return `<div class="mr-subj" data-testid="mock-rec-subj-${k}"><span class="mr-sname">${MOCK_SUBJ_LABEL[k]}</span><b class="mr-grade">${sc.grade}등급</b>${sc.score !== null && sc.score !== undefined ? `<span class="mr-score">${sc.score}점</span>` : ''}${pg ? mockDeltaBadge(sc.grade, pg) : ''}<span class="mr-tags">${tagList.map((t) => `<i>${esc(t)}</i>`).join('')}</span></div>`;
+      }).join('');
+      return `<article class="card mock-rec ${ri === 0 ? 'latest' : ''}" data-testid="mock-record-${ri}">
+        <div class="mrec-head">
+          <div class="mrec-title"><b>${esc(r.name || '모고')}</b><span>${esc(String(r.date || '').replace(/-/g, '.'))}</span>${ri === 0 ? '<em class="mrec-latest">최근</em>' : ''}</div>
+          <button type="button" class="mrec-del" data-action="mock-del" data-id="${esc(r.id)}" data-testid="mock-del-${ri}" aria-label="이 기록 지우기">지우기</button>
+        </div>
+        <div class="mrec-grid">${chips}</div>
+        ${r.memo ? `<div class="mrec-memo">${esc(r.memo)}</div>` : ''}
+      </article>`;
+    }).join('');
+
+    const analysisRows = analyses.map((a) => `<div class="ma-row ${a.boost ? 'boost' : ''}" data-testid="mock-analysis-${a.key}">
+      <div class="ma-head">
+        <span class="ma-name">${esc(a.label)}</span>
+        <b class="ma-grade">${a.grade}등급</b>
+        ${a.prevGrade ? `<span class="md-delta ${a.delta > 0 ? 'up' : a.delta < 0 ? 'down' : 'flat'}" data-testid="mock-analysis-delta-${a.key}">${a.deltaText}</span>` : ''}
+        ${a.boost ? `<span class="ma-boost" data-testid="mock-boost-${a.key}">시간 +0.5h 제안</span>` : ''}
+      </div>
+      ${a.tags.length ? `<div class="ma-tags">${a.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}
+      <p class="ma-comment" data-testid="mock-comment-${a.key}">${esc(a.comment)}</p>
+    </div>`).join('');
+
+    $('#main').innerHTML = `
+      <div class="mock-wrap" data-testid="mock-view">
+        <div class="mock-hero">
+          <div class="mock-h1">${I.chart.replace('<svg', '<svg style="width:22px;height:22px;flex:none;stroke:#2563EB"')} 모고 관리</div>
+          <p class="mock-sub">모고 원점수·등급·오답 이유를 쌓으면 추이를 그리고, 이유에 맞춰 커리·시간을 자동으로 조정해 줘요.</p>
+        </div>
+        ${mockAdjustNoticeHTML()}
+        <div class="mock-grid">
+          <section class="card mock-form-card" data-testid="mock-form">
+            <div class="section-title">모고 기록 추가</div>
+            <div class="mf-row">
+              <label class="mf-field"><span>시험명</span>
+                <select id="mock-preset" data-testid="mock-preset">${MOCK_PRESETS.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}<option value="__custom__">직접 입력</option></select>
+              </label>
+              <label class="mf-field"><span>직접 입력 (선택)</span><input type="text" id="mock-custom-name" data-testid="mock-custom-name" placeholder="예: ○○ 실모 3회" maxlength="40"></label>
+              <label class="mf-field"><span>응시 날짜</span><input type="date" id="mock-date" data-testid="mock-date" value="${esc(todayStamp())}"></label>
+            </div>
+            <div class="mf-subjects">
+              ${MOCK_SUBJ_KEYS.map((k) => `<div class="mf-subj" data-testid="mock-subj-${k}">
+                <div class="mf-subj-head">
+                  <b>${MOCK_SUBJ_LABEL[k]}</b>
+                  <label class="mf-mini">원점수 <input type="number" id="mock-score-${k}" data-testid="mock-score-${k}" min="0" max="100" inputmode="numeric" placeholder="-"></label>
+                  <label class="mf-mini">등급 <select id="mock-grade-${k}" data-testid="mock-grade-${k}"><option value="0">선택</option>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<option value="${n}">${n}등급</option>`).join('')}</select></label>
+                </div>
+                <div class="mf-reasons" role="group" aria-label="${MOCK_SUBJ_LABEL[k]} 오답·하락 이유 태그">
+                  ${MOCK_REASONS.map((r) => `<button type="button" class="mf-tag" data-action="mock-reason" data-subj="${k}" data-tag="${esc(r)}" data-testid="mock-reason-${k}-${esc(r)}" aria-pressed="false">${esc(r)}</button>`).join('')}
+                </div>
+              </div>`).join('')}
+            </div>
+            <input type="text" id="mock-memo" class="mf-memo" data-testid="mock-memo" maxlength="100" placeholder="한 줄 메모 (선택)">
+            <button type="button" class="btn btn-primary mock-save" data-action="mock-save" data-testid="mock-save">모고 기록 저장</button>
+          </section>
+
+          <section class="card mock-chart-card" data-testid="mock-chart-card">
+            <div class="section-title">${I.chart.replace('<svg', '<svg style="width:16px;height:16px;flex:none;color:var(--blue)"')} 성적 추이 <small class="mcc-sub">1등급이 위</small></div>
+            <div class="mock-filters" role="group" aria-label="과목 필터">
+              ${MOCK_SUBJ_KEYS.map((k) => `<button type="button" class="mock-filter ${mfilter === k ? 'on' : ''}" data-action="mock-filter" data-subj="${k}" data-testid="mock-filter-${k}" aria-pressed="${mfilter === k}">${MOCK_SUBJ_LABEL[k]}</button>`).join('')}
+            </div>
+            ${mockChartHTML(records, mfilter)}
+          </section>
+        </div>
+
+        ${latest ? `<section class="card mock-analysis" data-testid="mock-analysis">
+          <div class="ma-title">${I.insight.replace('<svg', '<svg style="width:16px;height:16px;flex:none"')} 최근 모고 자동 분석 <span class="ma-sub">${esc(latest.name || '모고')} · ${esc(String(latest.date || '').replace(/-/g, '.'))}</span></div>
+          <div class="ma-rows">${analysisRows}</div>
+          <div class="ma-actions">
+            <button type="button" class="btn btn-primary" data-action="mock-apply" data-testid="mock-apply" ${boosts.length ? '' : 'disabled aria-disabled="true"'}>이 방향대로 커리·시간 반영</button>
+            <span class="ma-hint" data-testid="mock-apply-hint">${boosts.length ? `${boosts.map((b) => b.label).join('·')}에 하루 +0.5h 보강하고, 여유 있는 과목에서 −0.5h 빼서 총합을 유지해요.` : '개념·이해 부족으로 표시된 과목이 있으면 시간 보강을 제안해요.'}</span>
+          </div>
+        </section>` : ''}
+
+        <section class="mock-records" data-testid="mock-records">
+          <div class="section-head"><div><div class="section-title">기록한 모고 (${records.length}건)</div><div class="section-sub">날짜순으로 쌓이고, 직전 시험 대비 등락 배지를 붙여요.</div></div></div>
+          ${records.length ? recList : `<div class="card mock-empty" data-testid="mock-empty">아직 기록한 모고가 없어요. 위 폼에서 첫 모고를 넣어 보세요.</div>`}
+        </section>
+        <div class="home-foot">모고 기록은 이 브라우저(localStorage curri_mocks_v1)에만 저장돼요 · 지우면 바로 삭제</div>
+      </div>`;
   }
 
   function renderWeekly() {
@@ -5405,6 +6586,7 @@
           if (it.domino === 'moved') cls.push('moved-in');
           if (it.domino === 'shifted') cls.push('shifted-in');
           if (it.domino === 'miss') cls.push('domino-miss');
+          if (it.domino === 'partial') cls.push('partial-in');
           return `<button type="button" class="${cls.join(' ')}" role="checkbox" aria-checked="${taskAriaChecked(mark)}" aria-label="${esc(taskStateLabel(mark))} — ${esc(it.text)}" data-state="${mark}" data-domino="${esc(it.domino || '')}" data-action="toggle-task" data-id="${esc(it.id)}" data-testid="task-item">
             <span class="task-check" aria-hidden="true">${taskCheckSymbol(mark)}</span>
             <span class="task-body">
@@ -5415,8 +6597,9 @@
                 <span class="task-tag state st-${mark}">${esc(taskStateLabel(mark))}</span>
                 ${it.moved ? `<span class="task-tag moved">밀림 · ${esc(it.from || '')}요일에서</span>` : ''}
                 ${it.compressed ? `<span class="task-tag moved">50% 압축</span>` : ''}
-                ${it.domino === 'moved' ? `<span class="task-tag moved" data-testid="domino-badge">밀림</span>${it.dominoFrom ? `<span class="task-tag moved-from">${esc(it.dominoFrom)}</span>` : ''}` : ''}
-                ${it.domino === 'shifted' ? `<span class="task-tag shifted" data-testid="domino-badge">순연</span>${it.dominoFrom ? `<span class="task-tag moved-from">${esc(it.dominoFrom)}</span>` : ''}` : ''}
+                ${it.domino === 'moved' ? `<span class="task-tag moved" data-testid="domino-badge">${esc(it.dominoLabel || '밀림')}</span>${it.dominoFrom ? `<span class="task-tag moved-from" data-testid="domino-from">${esc(it.dominoFrom)}</span>` : ''}` : ''}
+                ${it.domino === 'shifted' ? `<span class="task-tag shifted" data-testid="domino-badge">${esc(it.dominoLabel || '순연')}</span>${it.dominoFrom ? `<span class="task-tag moved-from" data-testid="domino-from">${esc(it.dominoFrom)}</span>` : ''}` : ''}
+                ${it.domino === 'partial' ? `<span class="task-tag partial" data-testid="partial-badge">${esc(it.partialBadge || '일부 완료 · 나머지 이월')}</span>` : ''}
                 ${it.domino === 'miss' ? `<span class="task-tag moved-out-tag" data-testid="domino-badge">${esc(it.dominoLabel || '→ 다음 날로 밀림')}</span>` : ''}
               </span>
             </span>
@@ -5433,11 +6616,15 @@
 
     const dom = dominoSummary(plan);
     const carryOn = state.autoCarry !== false;
-    const carryInfo = dom.thisWeekMiss > 0
-      ? (carryOn ? `이번 주 ✕ ${dom.thisWeekMiss}건 순연 중${dom.nextWeekShift > 0 ? ` · 다음 주로 ${dom.nextWeekShift}건 순연` : ''}` : `이번 주 ✕ ${dom.thisWeekMiss}건 · 자동 반영 꺼짐`)
+    const shiftCount = dom.thisWeekMiss + dom.thisWeekPartial;
+    const shiftBits = [];
+    if (dom.thisWeekMiss) shiftBits.push(`✕ ${dom.thisWeekMiss}건`);
+    if (dom.thisWeekPartial) shiftBits.push(`△ ${dom.thisWeekPartial}건`);
+    const carryInfo = shiftCount > 0
+      ? (carryOn ? `이번 주 ${shiftBits.join(' · ')} 순연 중${dom.nextWeekShift > 0 ? ` · 다음 주로 ${dom.nextWeekShift}건 순연` : ''}` : `이번 주 ${shiftBits.join(' · ')} · 자동 반영 꺼짐`)
       : (dom.thisWeekShift > 0
-        ? (carryOn ? `앞선 ✕ ${dom.totalMiss}건으로 이번 주 ${dom.thisWeekShift}건 순연됨` : '자동 반영 꺼짐')
-        : (dom.totalMiss > 0 && !carryOn ? '자동 반영 꺼짐' : '밀린 일정 없음'));
+        ? (carryOn ? `앞선 ✕·△로 이번 주 ${dom.thisWeekShift}건 순연됨` : '자동 반영 꺼짐')
+        : ((dom.totalMiss + dom.totalPartial > 0 && !carryOn) ? '자동 반영 꺼짐' : '밀린 일정 없음'));
     const carryBar = `<div class="carry-bar ${carryOn ? 'on' : 'off'}" data-testid="carry-bar">
       <div class="carry-status">
         <span class="carry-dot"></span>
@@ -5448,7 +6635,7 @@
       </div>
       <div class="carry-actions">
         <button type="button" class="carry-toggle ${carryOn ? 'on' : ''}" role="switch" aria-checked="${carryOn}" data-action="toggle-carry" data-testid="carry-toggle" aria-label="밀린 일정 자동 반영"><span class="switch ${carryOn ? 'on' : ''}"></span></button>
-        <button type="button" class="carry-undo" data-action="carry-undo" data-testid="carry-undo" ${dom.totalMiss ? '' : 'disabled'}>되돌리기</button>
+        <button type="button" class="carry-undo" data-action="carry-undo" data-testid="carry-undo" ${(dom.totalMiss + dom.totalPartial) ? '' : 'disabled'}>되돌리기</button>
       </div>
     </div>`;
 
@@ -5459,10 +6646,22 @@
     const todayChip = cal.isCurrent
       ? `<span class="wdb-today" data-testid="weekly-today-date">오늘 ${esc(fullDateText(cal.today))}</span>`
       : `<button type="button" class="wdb-today wdb-back" data-action="week-today" data-testid="weekly-today-inline">오늘 ${mdText(cal.today)} (${DAYS[cal.cp.dayIdx]})로 돌아가기</button>`;
+    const kpiAnnual = annualProgress();
+    const kpiStreak = studyStreak();
+    const kpiShift = weekShiftStatus(plan);
 
     $('#main').innerHTML = `
       <div class="weekly-wrap">
         <div>
+          <div class="weekly-topbar" data-testid="weekly-topbar">
+            <button type="button" class="weekly-toinput" data-action="go-input" data-testid="weekly-to-input">${I.back} 진단으로</button>
+            <div class="weekly-kpis" data-testid="weekly-kpis">
+              <span class="wk-kpi">연간 <b data-testid="weekly-annual">${kpiAnnual.pct}%</b></span>
+              <span class="wk-kpi ${kpiShift.normal ? 'ok' : 'amber'}">밀림 <b data-testid="weekly-shift-status">${kpiShift.normal ? '일정 정상' : `✕ ${kpiShift.miss} · △ ${kpiShift.part}`}</b></span>
+              <span class="wk-kpi">연속 <b data-testid="weekly-streak">${kpiStreak}일</b></span>
+            </div>
+          </div>
+          ${mockAdjustNoticeHTML()}
           <div class="card weekly-hero">
             <div class="weekly-top">
               <div class="weekly-title" data-testid="weekly-title">${esc(weeklyTitle)}</div>
@@ -5477,7 +6676,7 @@
               <span>○${done} △${tc.half} ✕${tc.miss}</span>
             </div>
             <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="progress-fill" id="progress-fill" style="width:${pct}%"></div></div>
-            <div class="weekly-qflow" data-testid="weekly-top-qflow" aria-label="Q1~Q4 중 지금 위치">${Q_IDS.map((q, k) => `<span class="wqf ${q === state.quarter ? 'on' : ''} ${k < qIndex(state.quarter) ? 'done' : ''}"><b>${q}</b><i>${esc(Q_SHORT[q])}</i></span>${k < 3 ? '<em>→</em>' : ''}`).join('')}<span class="wqf-now" data-testid="weekly-top-qnow">지금 ${esc(state.quarter)} · ${esc(state.subperiod === 'dec' ? '12월' : (($quarterById(state.quarter) || {}).subperiods || []).filter((x) => x.id === state.subperiod).map((x) => x.label)[0] || '')}</span></div>
+            <div class="weekly-qflow" data-testid="weekly-top-qflow" aria-label="Q1~Q4 중 지금 위치">${Q_IDS.map((q, k) => `<span class="wqf ${q === state.quarter ? 'on' : ''} ${k < qIndex(state.quarter) ? 'done' : ''} q-${quarterEmphasis(q)}"><b>${q}</b><i>${esc(Q_SHORT[q])}</i>${quarterEmphasis(q) === 'past' ? '<u class="wqf-comp">압축</u>' : quarterEmphasis(q) === 'now' ? '<u class="wqf-nowtag">지금</u>' : ''}</span>${k < 3 ? '<em>→</em>' : ''}`).join('')}<span class="wqf-now" data-testid="weekly-top-qnow">지금 ${esc(state.quarter)} · ${esc(state.subperiod === 'dec' ? '12월' : (($quarterById(state.quarter) || {}).subperiods || []).filter((x) => x.id === state.subperiod).map((x) => x.label)[0] || '')}</span></div>
             ${(plan.courseSummaries || []).map((cs) => `<div class="week-kor-plan" data-testid="${cs.subj === 'korean' ? 'weekly-korean-plan' : 'weekly-' + cs.subj + '-plan'}"><span class="wk-tag">${esc(SUBJ_TAB[cs.subj] || cs.subj)}</span><span class="wk-body">${cs.pickName ? `<i class="wk-pick">${esc(cs.pickName)}</i>` : ''}<b class="wk-main">${esc(cs.main || '')}</b><span class="wk-chips">${(cs.chips || []).map((ch) => `<span class="wk-chip">${esc(ch)}</span>`).join('')}</span></span></div>`).join('')}
             <div class="day-tabs" role="tablist" aria-label="요일">${dayTabs}</div>
           </div>
@@ -5497,9 +6696,13 @@
               <span class="day-head-meta">${day.academy ? '학원 (자동 비움)' : `${dayItems.length}개${movedOutCount > 0 ? ` (밀림 ${movedOutCount})` : ''} · ${fmtN(dayHours)}h${dayItems.length ? ` · ○${dayCounts.done} △${dayCounts.half} ✕${dayCounts.miss}` : ''}`}</span>
             </div>
             <div style="margin-top:8px">${panel}</div>
-            <div class="task-legend" data-testid="task-legend"><span class="lg done">○ 했다</span><span class="lg half">△ 일부</span><span class="lg miss">✕ 못 했다</span><span class="lg hint">누를 때마다 ○ → △ → ✕ → 빈칸 순서로 바뀝니다 · ✕ 찍으면 남은 요일·다음 주로 한 칸씩 순연</span></div>
+            <div class="task-legend" data-testid="task-legend"><span class="lg done">○ 완료</span><span class="lg half">△ 일부</span><span class="lg miss">✕ 못 들음</span><span class="lg hint">항목을 누르면 ○ 완료 · △ 일부 · ✕ 못 들음 · 지우기를 직접 고릅니다 · ✕는 한 칸씩, △는 남은 강부터 뒤로 연속 순연</span></div>
           </div>
           <div id="weekly-donut-wrap">${weeklyDonutHTML(plan, p, day, activeDayItems)}</div>
+          <details class="card weekly-alloc-adjust" data-testid="weekly-alloc-adjust"${weeklyAllocOpen ? ' open' : ''}>
+            <summary>${I.chart.replace('<svg', '<svg style="width:16px;height:16px;flex:none;color:var(--blue)"')} 오늘 시간 배분 — 토글·슬라이더로 조절</summary>
+            <div class="waa-body">${allocSlidersHTML(PHASE_BY_SUB[currentCsat().sp.id])}</div>
+          </details>
           ${weeklyMemoHTML(plan, day, cal)}
           ${weeklyYearPosHTML(plan)}
           ${carryHTML}
@@ -5512,17 +6715,196 @@
     `;
   }
 
-  /* 체크 토글: ○ → △ → ✕ → 빈칸 순환. ✕면 도미노 순연이 연쇄로 적용되므로 화면 전체를 다시 그린다(스크롤 유지) */
-  function toggleTask(id) {
+  /* =========================================================
+     v15 — ○ 완료 · △ 일부 · ✕ 못 들음 · 지우기 직접 선택 팝오버(바텀시트)
+     - △를 고르면 "몇 강까지 들었어?" 입력(스텝퍼·칩·직접입력·한 줄 메모)이 바로 뜬다.
+     - 강의 번호가 없는 항목은 완료 비율(%) 또는 몇 분 입력으로 남은 분량만 다음 날 이월.
+     ========================================================= */
+  let taskPop = null;
+  function findPlanItemById(id) {
+    const plan = buildWeekPlan();
+    const p = getProgress(plan.key);
+    const disp = displayedDays(plan, p);
+    for (let di = 0; di < disp.length; di++) {
+      const d = disp[di];
+      for (let ii = 0; ii < (d.items || []).length; ii++) {
+        if (d.items[ii].id === id) return { plan, p, item: d.items[ii], dayIdx: di };
+      }
+    }
+    return { plan, p, item: null, dayIdx: state.day };
+  }
+  function slotOfId(id) {
+    try {
+      const dc = dominoQueues();
+      const ref = dc.slotIndex[id];
+      if (!ref) return null;
+      return { ref, slot: (dc.queues[ref.subj] || [])[ref.k] || null, dc };
+    } catch (e) { return null; }
+  }
+  function lectureSliceText(id, a, b) {
+    const so = slotOfId(id);
+    if (!so || !so.slot || !so.slot.course) return '';
+    const stream = ((so.dc.queues && so.dc.queues.tokensBySubj) || {})[so.ref.subj] || [];
+    const win = stream.slice(so.slot.tStart, so.slot.tStart + so.slot.cap);
+    return groupLectureTokens(win.slice(a, b));
+  }
+  function lectureSliceParts(id, a, b) {
+    const so = slotOfId(id);
+    if (!so || !so.slot || !so.slot.course) return [];
+    const stream = ((so.dc.queues && so.dc.queues.tokensBySubj) || {})[so.ref.subj] || [];
+    const win = stream.slice(so.slot.tStart, so.slot.tStart + so.slot.cap);
+    return groupLectureParts(win.slice(a, b));
+  }
+  function partialPreviewFor(t) {
+    if (!t.lectureMode) {
+      const pct = Math.round(t.ratio * 100);
+      return `${pct}% 완료 · ${100 - pct}% 이월 → 다음 날 앞에 붙여 재편성`;
+    }
+    const doneParts = lectureSliceParts(t.id, 0, t.doneVal);
+    const doneFull = doneParts.map((p) => `${p.short} ${courseRangeText(p.from, p.to)}`).join(' → ');
+    const restParts = lectureSliceParts(t.id, t.doneVal, t.cap);
+    const restTxt = restAfterPartsFromParts(restParts, doneParts);
+    return `${doneFull} 완료 · ${restTxt} 이월 → 다음 날부터 ${restTxt}부터 연속 재편성`;
+  }
+  function restAfterPartsFromParts(rp, doneParts) {
+    if (!rp.length) return '';
+    const lastDone = doneParts && doneParts.length ? doneParts[doneParts.length - 1] : null;
+    if (rp.length === 1 && lastDone && rp[0].short === lastDone.short) return courseRangeText(rp[0].from, rp[0].to);
+    return rp.map((p) => `${p.short} ${courseRangeText(p.from, p.to)}`).join(' → ');
+  }
+  function openTaskPopover(id) {
+    const info = findPlanItemById(id);
+    if (!info.item || info.plan.locked) return;
+    const p = info.p;
+    const mark = taskMarkOf(p, id);
+    const part = partialOfProgress(p, id);
+    const so = slotOfId(id);
+    const cap = so && so.slot && so.slot.course ? (so.slot.cap || 0) : 0;
+    const lectureMode = cap >= 2;
+    let doneVal = 1;
+    if (lectureMode) {
+      if (part && part.mode === 'lecture' && part.doneCount) doneVal = Math.max(1, Math.min(cap - 1, Number(part.doneCount) || 1));
+    }
+    const ratio = (part && part.mode === 'ratio' && part.ratio) ? Number(part.ratio) : 0.5;
+    taskPop = {
+      id, mark, cap, lectureMode, doneVal, ratio,
+      note: (part && part.note) || '',
+      itemText: info.item.text || '',
+      mode: mark === 'half' ? 'half' : null
+    };
+    let host = $('#task-popover-host');
+    if (!host) { host = document.createElement('div'); host.id = 'task-popover-host'; document.body.appendChild(host); }
+    host.innerHTML = taskPopoverHTML();
+  }
+  function refreshPopover() {
+    const host = $('#task-popover-host');
+    if (host) host.innerHTML = taskPopoverHTML();
+  }
+  function closeTaskPopover() {
+    taskPop = null;
+    const host = $('#task-popover-host');
+    if (host) host.innerHTML = '';
+  }
+  function taskPopoverHTML() {
+    if (!taskPop) return '';
+    const t = taskPop;
+    const modeLabel = { none: '아직 안 함', done: '○ 완료', half: '△ 일부', miss: '✕ 못 들음' };
+    const modes = [
+      ['done', '○', '완료', 'pop-done', t.mark === 'done' ? 'on' : ''],
+      ['half', '△', '일부', 'pop-half', (t.mark === 'half' || t.mode === 'half') ? 'on' : ''],
+      ['miss', '✕', '못 들음', 'pop-miss', t.mark === 'miss' ? 'on' : '']
+    ];
+    let detailHTML = '';
+    if (t.mode === 'half') {
+      if (t.lectureMode) {
+        detailHTML = `<div class="tp-detail" data-testid="partial-detail">
+          <div class="tpd-k">몇 강까지 들었어?</div>
+          <div class="tpd-stepper">
+            <button type="button" class="tpd-step" data-action="partial-step" data-dir="-1" data-testid="partial-step-minus" aria-label="한 강 줄이기">−</button>
+            <input type="number" id="partial-done-input" class="tpd-input" data-testid="partial-done-input" min="1" max="${t.cap - 1}" step="1" value="${t.doneVal}" inputmode="numeric" aria-label="몇 강까지 들었는지">
+            <span class="tpd-unit">강까지</span>
+            <button type="button" class="tpd-step" data-action="partial-step" data-dir="1" data-testid="partial-step-plus" aria-label="한 강 늘리기">+</button>
+          </div>
+          <div class="tpd-chips" role="group" aria-label="완료 강 수 빠른 선택">
+            ${Array.from({ length: Math.max(0, t.cap - 1) }, (_, i) => i + 1).map((n) => `<button type="button" class="tpd-chip ${n === t.doneVal ? 'on' : ''}" data-action="partial-chip" data-val="${n}" data-testid="partial-chip-${n}">${n}강 완료</button>`).join('')}
+          </div>
+          <div class="tpd-preview" data-testid="partial-preview">${esc(partialPreviewFor(t))}</div>
+          <input type="text" id="partial-note" class="tpd-note" data-testid="partial-note" maxlength="60" placeholder="한 줄 메모 (선택) — 예: 3강만 듣고 절정은 주말에" value="${esc(t.note || '')}">
+          <div class="tpd-actions">
+            <button type="button" class="btn btn-ghost btn-sm" data-action="pop-close" data-testid="partial-cancel">취소</button>
+            <button type="button" class="btn btn-primary btn-sm" data-action="partial-save" data-testid="partial-save">저장 · 뒤 일정 자동 재편성</button>
+          </div>
+        </div>`;
+      } else {
+        const curPct = Math.round(t.ratio * 100);
+        detailHTML = `<div class="tp-detail" data-testid="partial-detail">
+          <div class="tpd-k">얼마나 했어? (강의 번호가 없는 항목은 완료 비율로 이월)</div>
+          <div class="tpd-chips" role="group" aria-label="완료 비율">
+            ${[25, 50, 75].map((n) => `<button type="button" class="tpd-chip ${curPct === n ? 'on' : ''}" data-action="partial-chip-ratio" data-val="${n}" data-testid="partial-ratio-${n}">${n}%</button>`).join('')}
+            <label class="tpd-minwrap"><input type="number" id="partial-minutes" class="tpd-min" data-testid="partial-minutes" min="0" max="600" step="10" placeholder="몇 분"><span>분</span></label>
+          </div>
+          <div class="tpd-preview" data-testid="partial-preview">${esc(partialPreviewFor(t))}</div>
+          <input type="text" id="partial-note" class="tpd-note" data-testid="partial-note" maxlength="60" placeholder="한 줄 메모 (선택)" value="${esc(t.note || '')}">
+          <div class="tpd-actions">
+            <button type="button" class="btn btn-ghost btn-sm" data-action="pop-close" data-testid="partial-cancel">취소</button>
+            <button type="button" class="btn btn-primary btn-sm" data-action="partial-save" data-testid="partial-save">저장 · 남은 분량 다음 날로</button>
+          </div>
+        </div>`;
+      }
+    }
+    return `<div class="taskpop-back" data-popback="1" data-testid="task-popover-back">
+      <div class="taskpop" role="dialog" aria-modal="true" aria-label="체크 상태 선택" data-testid="task-popover">
+        <div class="taskpop-head">
+          <span class="tp-now st-${t.mark}">${modeLabel[t.mark] || '아직 안 함'}</span>
+          <button type="button" class="tp-x" data-action="pop-close" data-testid="pop-x" aria-label="닫기">✕</button>
+        </div>
+        <div class="taskpop-title" data-testid="pop-title">${esc(t.itemText)}</div>
+        <div class="tp-options" role="group" aria-label="체크 상태">
+          ${modes.map(([m, sym, label, tid, on]) => `<button type="button" class="tp-opt opt-${m} ${on}" data-action="pop-mark" data-mark="${m}" data-testid="${tid}"><b>${sym}</b><span>${label}</span></button>`).join('')}
+        </div>
+        ${detailHTML}
+        <div class="tp-foot">
+          <button type="button" class="tp-clear" data-action="pop-clear" data-testid="pop-clear" ${t.mark === 'none' ? 'disabled' : ''}>지우기 (체크 해제 · 일정 원복)</button>
+        </div>
+      </div>
+    </div>`;
+  }
+  function applyTaskMark(id, mark) {
     const plan = buildWeekPlan();
     if (plan.locked) return;
     const p = getProgress(plan.key);
-    const cur = taskMarkOf(p, id);
-    const next = TASK_MARK_NEXT[cur] === undefined ? 'done' : TASK_MARK_NEXT[cur];
-    setTaskMark(p, id, next);
+    setTaskMark(p, id, mark);
+    if (mark !== 'half' && p.partial) delete p.partial[id];
     saveProgress();
     rerender(true);
-    if (next === 'miss' && state.autoCarry !== false) toast('✕ — 밀린 항목이 다음 날부터 한 칸씩 순연됐어요. 다시 누르면 원래대로 돌아와요.', 2600);
+    if (mark === 'miss' && state.autoCarry !== false) toast('✕ — 못 들은 항목이 다음 과목일부터 한 칸씩 순연됐어요.', 2600);
+  }
+  function applyTaskPartial(id, partial) {
+    const plan = buildWeekPlan();
+    if (plan.locked) return;
+    const p = getProgress(plan.key);
+    if (!p.partial) p.partial = {};
+    setTaskMark(p, id, 'half');
+    p.partial[id] = partial;
+    saveProgress();
+    rerender(true);
+    if (partial && partial.mode === 'lecture') {
+      const dp = lectureSliceParts(id, 0, partial.doneCount);
+      const doneShort = dp.map((p) => courseRangeText(p.from, p.to)).join(' → ');
+      const restTxt = restAfterPartsFromParts(lectureSliceParts(id, partial.doneCount, partial.cap), dp);
+      toast(`△ — ${doneShort} 완료. ${restTxt}부터 다음 과목일로 연속 재편성했어요.`, 3200);
+    } else {
+      toast('△ — 일부 완료로 저장했어요. 남은 분량은 다음 날 앞에 붙여 뒀어요.', 2800);
+    }
+  }
+  function clearTaskMark(id) {
+    const plan = buildWeekPlan();
+    if (plan.locked) return;
+    const p = getProgress(plan.key);
+    setTaskMark(p, id, null);
+    if (p.partial) delete p.partial[id];
+    saveProgress();
+    rerender(true);
   }
   function updateWeeklyProgressDOM(plan, p, changedId) {
     const disp = displayedDays(plan, p);
@@ -6012,7 +7394,13 @@
      ========================================================= */
   function go(view) {
     if (analysisTimer) { clearTimeout(analysisTimer); analysisTimer = null; }
+    if (!guardRoute(view)) return false;
+    const prevView = state.view;
     state.view = view;
+    // v15 — 주간 체크리스트 진입 시 history 한 칸 push: 브라우저/폰 뒤로가기 → 진단(input)
+    if (view === 'weekly' && prevView !== 'weekly') {
+      try { history.pushState({ curriView: 'weekly' }, ''); } catch (e) { /* ignore */ }
+    }
     if (view === 'weekly') {
       // v7 — 오늘이 무슨 요일이든 열면 오늘 요일 탭이 기본 활성 (사용자가 직접 고른 날은 유지)
       const stamp = todayStamp();
@@ -6038,8 +7426,10 @@
     else if (state.view === 'steps') renderStepFlow();
     else if (state.view === 'roadmap') renderRoadmap();
     else if (state.view === 'admin') renderAdmin();
+    else if (state.view === 'mock') renderMock();
     else renderWeekly();
-    if (state.view !== 'home' && state.view !== 'input' && state.view !== 'analyzing' && state.view !== 'admin') buildPrint();
+    renderBottomNav();
+    if (state.view !== 'home' && state.view !== 'input' && state.view !== 'analyzing' && state.view !== 'admin' && state.view !== 'mock') buildPrint();
     initDecks();
   }
 
@@ -6059,6 +7449,7 @@
   }
 
   function onClick(e) {
+    if (e.target && e.target.getAttribute && e.target.getAttribute('data-popback') === '1') { closeTaskPopover(); return; }
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     const action = btn.getAttribute('data-action');
@@ -6211,6 +7602,7 @@
       case 'replay-insights': { goStep(0); break; }
       case 'open-summary': { goStep(STEP_COUNT - 1); break; }
       case 'summary-to-roadmap': { go('roadmap'); break; }
+      case 'summary-done': { go('home'); window.scrollTo(0, 0); break; }
       case 'summary-to-weekly': { openWeeklyDefault(); break; }
       case 'jump-insights': { goStep(0); break; }
       case 'toggle-academy': {
@@ -6244,8 +7636,8 @@
         saveState(); startAnalysis(); break;
       }
       case 'back': {
-        if (state.view === 'weekly') { state.view = 'roadmap'; saveState(); rerender(false); window.scrollTo(0, 0); }
-        else { state.view = 'input'; saveState(); rerender(false); window.scrollTo(0, 0); }
+        // v15 — 주간 체크리스트에서 뒤로 가면 바로 진단(input) 화면
+        state.view = 'input'; saveState(); rerender(false); window.scrollTo(0, 0);
         break;
       }
       case 'go-home': { state.view = 'home'; saveState(); rerender(false); window.scrollTo(0, 0); break; }
@@ -6307,8 +7699,112 @@
         rerender(true); break;
       }
       case 'toggle-task': {
-        toggleTask(btn.getAttribute('data-id')); break;
+        openTaskPopover(btn.getAttribute('data-id')); break;
       }
+      case 'pop-mark': {
+        if (!taskPop) break;
+        const m = btn.getAttribute('data-mark');
+        if (m === 'half') { taskPop.mode = 'half'; refreshPopover(); break; }
+        applyTaskMark(taskPop.id, m); closeTaskPopover(); break;
+      }
+      case 'pop-clear': {
+        if (!taskPop) break;
+        const cid = taskPop.id;
+        closeTaskPopover(); clearTaskMark(cid); toast('체크를 지웠어요. 일정이 원래대로 돌아왔어요.', 2200); break;
+      }
+      case 'pop-close': { closeTaskPopover(); break; }
+      case 'partial-step': {
+        if (!taskPop || !taskPop.lectureMode) break;
+        const dir = Number(btn.getAttribute('data-dir')) || 1;
+        taskPop.doneVal = Math.max(1, Math.min(taskPop.cap - 1, taskPop.doneVal + dir));
+        refreshPopover(); break;
+      }
+      case 'partial-chip': {
+        if (!taskPop) break;
+        taskPop.doneVal = Math.max(1, Math.min(taskPop.cap - 1, Number(btn.getAttribute('data-val')) || 1));
+        refreshPopover(); break;
+      }
+      case 'partial-chip-ratio': {
+        if (!taskPop) break;
+        taskPop.ratio = Math.max(0.05, Math.min(0.95, (Number(btn.getAttribute('data-val')) || 50) / 100));
+        refreshPopover(); break;
+      }
+      case 'partial-save': {
+        if (!taskPop) break;
+        const noteEl = $('#partial-note');
+        const note = noteEl ? String(noteEl.value || '').slice(0, 60) : '';
+        const id = taskPop.id;
+        let partial;
+        if (taskPop.lectureMode) {
+          partial = { mode: 'lecture', doneCount: taskPop.doneVal, cap: taskPop.cap, doneUntil: taskPop.doneVal, note };
+        } else {
+          let ratio = taskPop.ratio;
+          const minEl = $('#partial-minutes');
+          if (minEl && Number(minEl.value) > 0) {
+            const info = findPlanItemById(id);
+            const hh = info && info.item ? Number(info.item.hours) || 1 : 1;
+            ratio = Math.max(0.05, Math.min(0.95, Math.round((Number(minEl.value) / (hh * 60)) * 100) / 100));
+          }
+          partial = { mode: 'ratio', ratio, cap: 1, minutes: minEl && Number(minEl.value) > 0 ? Number(minEl.value) : null, note };
+        }
+        closeTaskPopover();
+        applyTaskPartial(id, partial);
+        break;
+      }
+      case 'go-mock': { go('mock'); window.scrollTo(0, 0); break; }
+      case 'mock-save': { saveMockRecord(); break; }
+      case 'mock-del': { deleteMockRecord(btn.getAttribute('data-id')); break; }
+      case 'mock-filter': { state.mockFilter = btn.getAttribute('data-subj') || 'math'; rerender(true); break; }
+      case 'mock-reason': {
+        if (!mockDraft) mockDraft = freshMockDraft();
+        const subj = btn.getAttribute('data-subj');
+        const tag = btn.getAttribute('data-tag');
+        if (!mockDraft.reasons[subj]) mockDraft.reasons[subj] = [];
+        const arr = mockDraft.reasons[subj];
+        const i = arr.indexOf(tag);
+        if (i >= 0) arr.splice(i, 1); else arr.push(tag);
+        btn.classList.toggle('on', i < 0);
+        btn.setAttribute('aria-pressed', String(i < 0));
+        break;
+      }
+      case 'mock-apply': { applyMockAdjustment(); break; }
+      case 'mock-undo-adjust': { undoMockAdjustment(); break; }
+      case 'set-start-quarter': {
+        const val = btn.getAttribute('data-value') || '';
+        f.startQuarter = (val && Q_IDS.indexOf(val) >= 0) ? val : null;
+        saveState(); rerender(true); break;
+      }
+      case 'alloc-toggle': {
+        const subj = btn.getAttribute('data-subj');
+        const phaseKey = btn.getAttribute('data-phase') || PHASE_BY_SUB[currentCsat().sp.id];
+        if (ALLOC_KEYS.indexOf(subj) < 0) break;
+        const custom = allocEnsureCustom(phaseKey);
+        const oi = custom.off.indexOf(subj);
+        if (oi >= 0) {
+          custom.off.splice(oi, 1);
+          if (!(custom.v[subj] > 0)) custom.v[subj] = 0.5;
+        } else {
+          const onCount = ALLOC_KEYS.filter((k) => custom.off.indexOf(k) < 0).length;
+          if (onCount <= 1) { toast('최소 한 과목은 켜 둬야 해요.', 2200); break; }
+          custom.off.push(subj);
+        }
+        dominoCache = null;
+        saveState();
+        rerender(true);
+        break;
+      }
+      case 'alloc-auto': {
+        const phaseKey = btn.getAttribute('data-phase') || PHASE_BY_SUB[currentCsat().sp.id];
+        if (state.form.customAlloc) delete state.form.customAlloc[phaseKey];
+        if (state.form.customAlloc && !Object.keys(state.form.customAlloc).length) state.form.customAlloc = null;
+        dominoCache = null;
+        saveState();
+        rerender(true);
+        toast('추천 배분으로 자동 맞췄어요.', 2200);
+        break;
+      }
+      case 'gate-login': { toast('로그인은 아직 준비만 된 상태예요. ACCESS_GATE_CONFIG.enabled = false 라 지금은 막지 않아요.', 2800); closeAccessGateModal(); break; }
+      case 'gate-free': { closeAccessGateModal(); state.view = 'input'; saveState(); rerender(false); window.scrollTo(0, 0); break; }
       case 'reschedule': {
         doReschedule(); break;
       }
@@ -6341,6 +7837,42 @@
       }
       return;
     }
+    if (el && el.getAttribute) {
+      const act = el.getAttribute('data-action');
+      if (act === 'alloc-slider') {
+        const subj = el.getAttribute('data-subj');
+        const phaseKey = el.getAttribute('data-phase') || PHASE_BY_SUB[currentCsat().sp.id];
+        if (ALLOC_KEYS.indexOf(subj) >= 0) {
+          const custom = allocEnsureCustom(phaseKey);
+          if (custom.off.indexOf(subj) >= 0) return;
+          custom.v[subj] = Math.max(0.5, Math.min(12, Math.round((Number(el.value) || 0.5) * 2) / 2));
+          dominoCache = null;
+          refreshAllocWrap(el.closest('.asl-wrap'));
+        }
+        return;
+      }
+      if (act === 'hours-slider') {
+        const kind = el.getAttribute('data-kind');
+        const key = kind === 'weekend' ? 'weekendHours' : 'weekdayHours';
+        const max = kind === 'weekend' ? HOURS_MAX.weekend : HOURS_MAX.weekday;
+        const v = Math.max(0, Math.min(max, Math.round((Number(el.value) || 0) * 2) / 2));
+        state.form[key] = v;
+        const out = document.getElementById(kind + '-out');
+        if (out) out.textContent = fmtN(v);
+        el.style.setProperty('--pct', Math.round(v / max * 100) + '%');
+        return;
+      }
+      if (el.id === 'partial-done-input' && taskPop && taskPop.lectureMode) {
+        const v = Math.round(Number(el.value) || 1);
+        taskPop.doneVal = Math.max(1, Math.min(taskPop.cap - 1, v));
+        const prev = document.querySelector('[data-testid="partial-preview"]');
+        if (prev) prev.textContent = partialPreviewFor(taskPop);
+        const host = $('#task-popover-host');
+        if (host) host.querySelectorAll('[data-action="partial-chip"]').forEach((c) => c.classList.toggle('on', Number(c.getAttribute('data-val')) === taskPop.doneVal));
+        return;
+      }
+      if (el.id === 'partial-note' && taskPop) { taskPop.note = String(el.value || '').slice(0, 60); return; }
+    }
     if (!el || el.id !== 'admin-search') return;
     const q = String(el.value || '').trim().toLowerCase();
     const results = $('#admin-search-results');
@@ -6368,6 +7900,18 @@
     const el = e.target;
     const action = el.getAttribute && el.getAttribute('data-action');
     if (!action) return;
+    if (action === 'alloc-slider') {
+      dominoCache = null;
+      saveState();
+      if (state.view !== 'input') rerender(true);
+      else refreshAllocWrap(el.closest('.asl-wrap'));
+      return;
+    }
+    if (action === 'hours-slider') {
+      saveState();
+      rerender(true);
+      return;
+    }
     if (action === 'grade-select') {
       const subj = el.getAttribute('data-subject');
       const val = Number(el.value);
@@ -6385,6 +7929,7 @@
   }
 
   function onKey(e) {
+    if (e.key === 'Escape' && taskPop) { closeTaskPopover(); return; }
     if (e.key === 'Enter') {
       const tid = e.target && e.target.id;
       if (tid === 'admin-pw-input') { e.preventDefault(); submitAdminPassword(); return; }
@@ -6453,7 +7998,7 @@
     }
 
     // v14 — 로그인 게이트 없이 첫 접속은 메인 홈. 저장된 화면(스텝·로드맵·주간·입력)이 있으면 그대로 복원
-    if (state.view === 'login' || !['home', 'input', 'analyzing', 'steps', 'roadmap', 'weekly'].includes(state.view)) state.view = 'home';
+    if (state.view === 'login' || !['home', 'input', 'analyzing', 'steps', 'roadmap', 'weekly', 'mock'].includes(state.view)) state.view = 'home';
 
     document.addEventListener('click', onClick);
     document.addEventListener('change', onChange);
@@ -6465,6 +8010,19 @@
     document.addEventListener('pointermove', onStepPointerMove);
     document.addEventListener('pointerup', onStepPointerUp);
     window.addEventListener('beforeprint', buildPrint);
+    document.addEventListener('toggle', (ev) => {
+      const t = ev.target;
+      if (t && t.classList && t.classList.contains('weekly-alloc-adjust')) weeklyAllocOpen = !!t.open;
+    }, true);
+    // v15 — 폰/브라우저 뒤로가기: 주간 체크리스트에서 뒤로 가면 바로 진단(input) 화면
+    window.addEventListener('popstate', () => {
+      if (state.view === 'weekly') {
+        state.view = 'input';
+        saveState();
+        rerender(false);
+        window.scrollTo(0, 0);
+      }
+    });
 
     render();
 
@@ -6474,7 +8032,9 @@
       });
     }
     // 테스트/디버그용
-    window.__curri = { state, computeAllocation, computeNaesinAlloc, buildWeekPlan, displayedDays, getProgress, platformsOf, platformsText, subjectTimeInfo, findChip, chipForGrade, goStep, teacherListFor, teacherRanking, selectedTeacherOf, teacherPlanFor, applyTeacherSelection, annualScheduleFor, yearFlatWeeks, courseDayTextAt, calendarPosition, calendarWeekInfo, applyCalendarToday, ddayInfo, dominoQueues, dominoSummary, todaySnapshot, shasum: sha256Hex, DB: () => DB };
+    window.__curri = {
+      state, computeAllocation, computeAllocationAuto, computeNaesinAlloc, buildWeekPlan, displayedDays, getProgress, platformsOf, platformsText, subjectTimeInfo, findChip, chipForGrade, goStep, teacherListFor, teacherRanking, selectedTeacherOf, teacherPlanFor, applyTeacherSelection, annualScheduleFor, yearFlatWeeks, courseDayTextAt, calendarPosition, calendarWeekInfo, applyCalendarToday, ddayInfo, dominoQueues, dominoKindsFor, dominoSummary, todaySnapshot, annualProgress, studyStreak, weekShiftStatus, quarterEmphasis, startQuarterValue, allocEnsureCustom, applyMockAdjustment, undoMockAdjustment, mockSorted, mockSubjectAnalysis, loadMocks, saveMocks, saveMockRecord, readMockForm, ACCESS_GATE_CONFIG, accessGateNeeded, guardRoute, renderAccessGateModal, closeAccessGateModal, loadProgress, saveProgress, shasum: sha256Hex, DB: () => DB
+    };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
