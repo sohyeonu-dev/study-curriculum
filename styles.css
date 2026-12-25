@@ -85,7 +85,7 @@ b, strong { font-weight: 700; }
 .topbar-print { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .topbar-print svg { width: 16px; height: 16px; }
 
-.container { max-width: 1080px; margin: 0 auto; padding: 18px 16px 140px; outline: none; }
+.container { max-width: 1080px; margin: 0 auto; padding: 18px 16px calc(140px + env(safe-area-inset-bottom)); outline: none; }
 .tabular, .home-dday-num, .bs-v, .hs-stat b, .alloc-total, .bar-val, .weekly-pct, .dt-count, .v9-dc-total, .v9-dc-done, .progress-meta, .bd-annual-head b, .bd-annual-sub, .mc-val, .mc-x, .ma-grade, .mr-grade, .tpd-input, .asg-total, .asl-val b { font-variant-numeric: tabular-nums; }
 
 /* ---------- generic ---------- */
@@ -749,7 +749,7 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border-radius
 
 /* ---------- desktop ---------- */
 @media (min-width: 880px) {
-  .container { padding: 26px 28px 140px; }
+  .container { padding: 26px 28px calc(140px + env(safe-area-inset-bottom)); }
   .hero { padding: 18px 4px 6px; }
   .hero h1 { font-size: 36px; }
   .hero p { font-size: 15px; }
@@ -2042,9 +2042,9 @@ button.wdb-back { border: 1px dashed var(--blue-line); cursor: pointer; font-fam
 /* ---------- 하단 네비게이션 ---------- */
 .bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); pointer-events: none; }
 .bottom-nav[hidden] { display: none; }
-.bn-inner { pointer-events: auto; max-width: 420px; margin: 0 auto; background: rgba(255, 255, 255, .95); backdrop-filter: saturate(180%) blur(14px); -webkit-backdrop-filter: saturate(180%) blur(14px); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 10px 30px rgba(15, 23, 42, .14); display: grid; grid-template-columns: repeat(4, 1fr); padding: 5px; gap: 2px; }
-.bn-item { border: 0; background: transparent; border-radius: 15px; padding: 7px 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10.5px; font-weight: 800; color: var(--sub); }
-.bn-item .bn-ico { width: 20px; height: 20px; }
+.bn-inner { pointer-events: auto; max-width: 420px; margin: 0 auto; background: rgba(255, 255, 255, .95); backdrop-filter: saturate(180%) blur(14px); -webkit-backdrop-filter: saturate(180%) blur(14px); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 10px 30px rgba(15, 23, 42, .14); display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px; gap: 3px; }
+.bn-item { border: 0; background: transparent; border-radius: 16px; padding: 9px 4px 8px; min-height: 54px; justify-content: center; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 800; color: var(--sub); touch-action: manipulation; }
+.bn-item .bn-ico { width: 22px; height: 22px; }
 .bn-item .bn-ico rect { fill: currentColor !important; }
 .bn-item .bn-ico.s-ico, .bn-item .bn-ico .s-ico { stroke: currentColor !important; }
 .bn-item.on { background: var(--blue-weak); color: var(--blue-dark); }
@@ -2304,3 +2304,32 @@ button.wdb-back { border: 1px dashed var(--blue-line); cursor: pointer; font-fam
 .gate-desc { font-size: 12.5px; font-weight: 600; color: var(--text-2); line-height: 1.55; margin-top: 6px; word-break: keep-all; }
 .gate-actions { display: flex; flex-direction: column; gap: 7px; margin-top: 14px; }
 .gate-foot { margin-top: 10px; font-size: 10px; font-weight: 700; color: var(--sub); }
+
+/* =========================================================
+   v16 — 상단 뒤로가기 제거(하단 탭 화면) · 하단 탭 이동 강화
+   - weekly·mock 상단 왼쪽 뒤로가기 제거 → 제목 "주간 체크리스트" 온전히 표시
+   - weekly의 중복 "< 진단으로" 알약 버튼 제거 (하단 탭으로 이동)
+   - 하단 탭(홈·플래너·모고·진단) 터치 영역 확대 · 홈 인디케이터 안전 여백
+   ========================================================= */
+/* 주간 KPI 줄 — 버튼이 빠져 KPI만 왼쪽 정렬 */
+.weekly-topbar { justify-content: flex-start; }
+.weekly-kpis { width: 100%; justify-content: flex-start; }
+
+/* 좁은 모바일에서 상단 오른쪽 도구를 살짝 압축해 제목이 잘리지 않게 */
+@media (max-width: 420px) {
+  .topbar-inner { gap: 5px; }
+  .topbar-title { font-size: 15.5px; }
+  .topbar-admin { padding: 5px 8px; font-size: 11px; }
+  .topbar-paid { padding: 3px 5px 3px 8px; gap: 4px; font-size: 11px; }
+  .topbar-paid .switch { width: 30px; height: 19px; }
+  .topbar-paid .switch::after { width: 13px; height: 13px; top: 3px; left: 3px; }
+  .topbar-paid .switch.on::after { transform: translateX(11px); }
+  .topbar-print { padding: 0 8px; }
+}
+
+/* iPad·데스크톱 — 하단 탭을 조금 더 넉넉하게 */
+@media (min-width: 880px) {
+  .bn-inner { max-width: 440px; }
+  .bn-item { min-height: 56px; font-size: 12px; }
+  .bn-item .bn-ico { width: 23px; height: 23px; }
+}

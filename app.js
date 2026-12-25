@@ -3259,8 +3259,11 @@
     } else {
       const title = v === 'roadmap' ? '맞춤 학습 로드맵' : v === 'mock' ? '모고 관리' : '주간 체크리스트';
       const sub = summaryShortText();
+      // v16 — 하단 탭(홈·플래너·모고·진단)이 있는 화면(weekly·mock)에서는 상단 왼쪽 뒤로가기를 뺀다.
+      // (로드맵은 하단 탭이 없으므로 기존 뒤로가기 유지)
+      const showBack = !(v === 'weekly' || v === 'mock');
       inner = `<div class="topbar-inner">
-        <button class="icon-btn" data-action="back" data-testid="topbar-back" aria-label="뒤로 가기">${I.back}</button>
+        ${showBack ? `<button class="icon-btn" data-action="back" data-testid="topbar-back" aria-label="뒤로 가기">${I.back}</button>` : ''}
         <button type="button" class="topbar-title topbar-link" data-action="go-home" data-testid="topbar-home" aria-label="홈으로">${title}<small>${esc(sub)}</small></button>
         <div class="topbar-right">
         <button class="topbar-admin" data-action="go-admin" data-testid="topbar-admin" aria-label="관리자 화면">관리자</button>
@@ -6654,7 +6657,6 @@
       <div class="weekly-wrap">
         <div>
           <div class="weekly-topbar" data-testid="weekly-topbar">
-            <button type="button" class="weekly-toinput" data-action="go-input" data-testid="weekly-to-input">${I.back} 진단으로</button>
             <div class="weekly-kpis" data-testid="weekly-kpis">
               <span class="wk-kpi">연간 <b data-testid="weekly-annual">${kpiAnnual.pct}%</b></span>
               <span class="wk-kpi ${kpiShift.normal ? 'ok' : 'amber'}">밀림 <b data-testid="weekly-shift-status">${kpiShift.normal ? '일정 정상' : `✕ ${kpiShift.miss} · △ ${kpiShift.part}`}</b></span>

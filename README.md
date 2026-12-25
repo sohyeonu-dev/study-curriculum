@@ -636,3 +636,21 @@ Playwright(headless Chromium, 모바일 390×844(touch) + 데스크톱 1280×800
 ### 9) 캐시 · 검증
 - `sw.js` **`CACHE = 'curri-shell-v19'`**.
 - 검증: `../study-curriculum-deploy-verify/v15_verify.py` → `v15_verify_report.json` (로컬 PASS), `v15_verify.py live` → `v15_live_verify_report.json` (라이브 PASS).
+
+## v16 — 상단 뒤로가기 제거 · 하단 탭 이동 강화 (2026-12-25)
+
+### 1) 상단 헤더 정리 (하단 탭이 있는 화면)
+- `weekly`(주간 체크리스트) · `mock`(모고 관리)처럼 **하단 탭(홈 · 플래너 · 모고 · 진단)이 있는 화면**에서 상단 왼쪽 `<` 뒤로가기 버튼을 없앴습니다. `roadmap`은 하단 탭이 없으므로 기존 뒤로가기 유지.
+- `weekly` 상단의 중복 **`< 진단으로`** 알약 버튼 제거(하단 탭 `진단`으로 이동). KPI 줄(`연간 % · 밀림 · 연속`)만 남김.
+- 뒤로가기 버튼이 빠지면서 `주간 체크리스트` 제목이 `주간 체...`로 잘리지 않고 온전히 표시됩니다(360px·390px·1180px 확인). 좁은 화면(≤420px)에서는 상단 오른쪽 도구(`관리자` · `유료 미리보기` · PDF)를 살짝 압축하고 제목을 `15.5px`로 맞춰 여유를 확보했습니다.
+- 브라우저/폰 뒤로가기(`history.pushState` + `popstate`)는 그대로 `weekly → input`으로 동작합니다.
+
+### 2) 하단 탭(홈 · 플래너 · 모고 · 진단) 강화
+- `position: fixed` + `padding-bottom: calc(8px + env(safe-area-inset-bottom))`로 홈 인디케이터 위에 안전하게 고정.
+- 터치 영역 확대: `.bn-item` 최소 높이 `54px`(iPad `56px`) · 아이콘 `22px` · 라벨 `11px`, `touch-action: manipulation`.
+- 스크롤 컨테이너 `.container` 하단 여백을 `calc(140px + env(safe-area-inset-bottom))`로 잡아 `weekly` 맨 아래 `로드맵으로`/`이번 주 체크 초기화`가 탭 바 뒤에 가리지 않습니다(스크롤 끝 여유 60px 이상 확인).
+
+### 3) 캐시 · 검증
+- `sw.js` **`CACHE = 'curri-shell-v20'`**.
+- 검증: `../study-curriculum-deploy-verify/v16_verify.py` → `v16_verify_report.json` (로컬 PASS), `v16_verify.py live` → `v16_live_verify_report.json` (라이브 PASS).
+- v16 검증 스크린샷: `live_v16_weekly_mobile.png` (390px 주간 체크리스트 — 상단 뒤로가기 없음 · 중복 `진단으로` 없음 · 제목 온전히 표시 · 하단 탭) 외 `v16_local_*`·`live_v16_*`.
