@@ -2347,6 +2347,9 @@ button.wdb-back { border: 1px dashed var(--blue-line); cursor: pointer; font-fam
 .bd-goal-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 5px 8px 5px 11px; box-shadow: var(--shadow); }
 .bdg-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; border: 0; background: transparent; padding: 5px 0; text-align: left; color: var(--text); cursor: pointer; }
 .bdg-emoji { font-size: 14px; flex: none; }
+.bdg-logo { width: 28px; height: 28px; border-radius: 9px; background: #F4F7FC; border: 1px solid var(--line); display: grid; place-items: center; padding: 3px; box-sizing: border-box; flex: none; }
+.bdg-logo img { max-width: 100%; max-height: 100%; display: block; }
+.bdg-logo.broken::before { content: '🎯'; font-size: 14px; line-height: 1; }
 .bdg-name { font-size: 13px; font-weight: 800; letter-spacing: -.02em; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bdg-change { flex: none; font-size: 10.5px; font-weight: 800; color: var(--blue-dark); background: var(--blue-weak); border-radius: 999px; padding: 3px 8px; }
 .bdg-clear { flex: none; border: 0; background: transparent; color: var(--sub); font-size: 11px; font-weight: 700; padding: 8px 6px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
@@ -2357,6 +2360,22 @@ button.wdb-back { border: 1px dashed var(--blue-line); cursor: pointer; font-fam
 .bd-univ-wm { position: absolute; left: 4px; bottom: -26px; font-weight: 900; letter-spacing: -.05em; line-height: .9; color: rgba(255, 255, 255, .14); white-space: nowrap; font-family: Georgia, 'Times New Roman', serif; }
 .bd-univ-crest { position: absolute; right: 18px; top: 42px; width: 52px; height: 60px; color: rgba(255, 255, 255, .24); }
 .bd-univ-crest svg { width: 100%; height: 100%; display: block; }
+/* v18 — 실제 대학 로고 메달리온(흰 반투명 원) + 고스트 워터마크 */
+.bd-univ-badge { position: absolute; right: 16px; top: 42px; width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(circle at 32% 26%, #FFFFFF 0%, rgba(255, 255, 255, .95) 52%, rgba(255, 255, 255, .86) 100%); box-shadow: 0 12px 26px rgba(0, 0, 0, .22), inset 0 0 0 1px rgba(255, 255, 255, .55); display: grid; place-items: center; padding: 11px; box-sizing: border-box; }
+.bd-univ-badge .bd-univ-logo { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 2px 4px rgba(15, 23, 42, .14)); }
+.bd-univ-badge .bd-univ-fb { display: none; width: 100%; height: 100%; color: var(--uv, #0F0F70); }
+.bd-univ-badge .bd-univ-fb svg { width: 100%; height: 100%; display: block; }
+.bd-univ-badge.fallback { background: rgba(255, 255, 255, .10); box-shadow: none; padding: 14px; }
+.bd-univ-badge.fallback .bd-univ-fb { display: block; color: rgba(255, 255, 255, .72); }
+.bd-univ-ghost { position: absolute; right: -30px; bottom: -44px; width: 190px; height: 190px; opacity: .10; filter: grayscale(1) brightness(2.4); transform: rotate(-8deg); }
+.bd-univ-ghost img { width: 100%; height: 100%; object-fit: contain; display: block; }
+@media (min-width: 880px) {
+  .bd-univ-badge { right: 212px; top: 40px; width: 104px; height: 104px; padding: 12px; }
+  .bd-univ-ghost { right: -20px; bottom: -54px; width: 220px; height: 220px; }
+}
+@media (max-width: 360px) {
+  .bd-univ-badge { right: 12px; top: 40px; width: 84px; height: 84px; padding: 10px; }
+}
 .bento-dday.has-univ .home-today { color: rgba(255, 255, 255, .86); }
 .bento-dday.has-univ .home-pill { background: rgba(255, 255, 255, .18); color: #fff; }
 .bento-dday.has-univ .bd-k { color: rgba(255, 255, 255, .82); }
@@ -2381,9 +2400,16 @@ button.wdb-back { border: 1px dashed var(--blue-line); cursor: pointer; font-fam
 .gs-sub { font-size: 11.5px; font-weight: 600; color: var(--sub); line-height: 1.4; word-break: keep-all; }
 .gs-x { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--line-2); color: var(--text-2); font-size: 13px; font-weight: 800; display: grid; place-items: center; cursor: pointer; }
 .gs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 12px; }
-.gs-pick { display: flex; align-items: center; gap: 7px; border: 1.5px solid var(--line); background: #fff; border-radius: 12px; padding: 8px 9px; text-align: left; min-width: 0; min-height: 44px; cursor: pointer; }
+.gs-pick { display: flex; align-items: center; gap: 7px; border: 1.5px solid var(--line); background: #fff; border-radius: 12px; padding: 7px 9px 7px 8px; text-align: left; min-width: 0; min-height: 44px; cursor: pointer; }
+.gs-pick .gs-nm { flex: 1 1 auto; }
 .gs-pick.on { border-color: var(--blue); background: var(--blue-weak); box-shadow: 0 0 0 1px var(--blue) inset; }
 .gs-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.gs-logo { width: 28px; height: 28px; border-radius: 9px; background: #F4F7FC; border: 1px solid var(--line); display: grid; place-items: center; padding: 3px; box-sizing: border-box; flex: none; }
+.gs-logo img { max-width: 100%; max-height: 100%; display: block; }
+.gs-logo.broken::before { content: ''; display: block; width: 10px; height: 10px; border-radius: 50%; background: #94A3B8; }
+.gs-pick.on .gs-logo { background: #fff; border-color: var(--blue-line); }
+.gs-logo-plus { background: #fff; border-style: dashed; font-size: 17px; font-weight: 900; line-height: 1; }
+@media (max-width: 420px) { .gs-ab { display: none; } }
 .gs-nm { font-size: 12px; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
 .gs-ab { font-size: 8.5px; font-weight: 900; letter-spacing: -.01em; white-space: nowrap; flex: none; opacity: .85; }
 .gs-custom[hidden] { display: none; }

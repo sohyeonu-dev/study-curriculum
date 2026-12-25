@@ -3358,23 +3358,23 @@
   const GOAL_UNIV_KEY = 'curri_goal_univ_v1';
   const UNIV_DEFAULT_COLOR = '#1E40AF';
   const UNIV_PRESETS = [
-    { id: 'snu', name: '서울대학교', short: 'SNU', color: '#0F0F70' },
-    { id: 'yonsei', name: '연세대학교', short: 'YONSEI', color: '#003876' },
-    { id: 'korea', name: '고려대학교', short: 'KOREA UNIV.', color: '#862633' },
-    { id: 'kaist', name: 'KAIST', short: 'KAIST', color: '#004191' },
-    { id: 'postech', name: 'POSTECH', short: 'POSTECH', color: '#C80150' },
-    { id: 'sogang', name: '서강대학교', short: 'SOGANG', color: '#B00020' },
-    { id: 'skku', name: '성균관대학교', short: 'SKKU', color: '#0C4F38' },
-    { id: 'hanyang', name: '한양대학교', short: 'HANYANG', color: '#0E4A84' },
-    { id: 'cau', name: '중앙대학교', short: 'CAU', color: '#1B4E9B' },
-    { id: 'khu', name: '경희대학교', short: 'KHU', color: '#8C1D28' },
-    { id: 'hufs', name: '한국외국어대학교', short: 'HUFS', color: '#005F6A' },
-    { id: 'uos', name: '서울시립대학교', short: 'UOS', color: '#004F9F' },
-    { id: 'konkuk', name: '건국대학교', short: 'KONKUK', color: '#036B3F' },
-    { id: 'dongguk', name: '동국대학교', short: 'DONGGUK', color: '#CB6015' },
-    { id: 'pnu', name: '부산대학교', short: 'PNU', color: '#0056A3' },
-    { id: 'knu', name: '경북대학교', short: 'KNU', color: '#C8102E' },
-    { id: 'ewha', name: '이화여자대학교', short: 'EWHA', color: '#00664F' }
+    { id: 'snu', name: '서울대학교', short: 'SNU', color: '#0F0F70', logo: 'assets/univ/snu.svg' },
+    { id: 'yonsei', name: '연세대학교', short: 'YONSEI', color: '#003876', logo: 'assets/univ/yonsei.png' },
+    { id: 'korea', name: '고려대학교', short: 'KOREA UNIV.', color: '#862633', logo: 'assets/univ/korea.svg' },
+    { id: 'kaist', name: 'KAIST', short: 'KAIST', color: '#004191', logo: 'assets/univ/kaist.svg' },
+    { id: 'postech', name: 'POSTECH', short: 'POSTECH', color: '#C80150', logo: 'assets/univ/postech.png' },
+    { id: 'sogang', name: '서강대학교', short: 'SOGANG', color: '#B00020', logo: 'assets/univ/sogang.png' },
+    { id: 'skku', name: '성균관대학교', short: 'SKKU', color: '#0C4F38', logo: 'assets/univ/skku.png' },
+    { id: 'hanyang', name: '한양대학교', short: 'HANYANG', color: '#0E4A84', logo: 'assets/univ/hanyang.png' },
+    { id: 'cau', name: '중앙대학교', short: 'CAU', color: '#1B4E9B', logo: 'assets/univ/cau.svg' },
+    { id: 'khu', name: '경희대학교', short: 'KHU', color: '#8C1D28', logo: 'assets/univ/khu.png' },
+    { id: 'hufs', name: '한국외국어대학교', short: 'HUFS', color: '#005F6A', logo: 'assets/univ/hufs.svg' },
+    { id: 'uos', name: '서울시립대학교', short: 'UOS', color: '#004F9F', logo: 'assets/univ/uos.svg' },
+    { id: 'konkuk', name: '건국대학교', short: 'KONKUK', color: '#036B3F', logo: 'assets/univ/konkuk.png' },
+    { id: 'dongguk', name: '동국대학교', short: 'DONGGUK', color: '#CB6015', logo: 'assets/univ/dongguk.png' },
+    { id: 'pnu', name: '부산대학교', short: 'PNU', color: '#0056A3', logo: 'assets/univ/pnu.svg' },
+    { id: 'knu', name: '경북대학교', short: 'KNU', color: '#C8102E', logo: 'assets/univ/knu.png' },
+    { id: 'ewha', name: '이화여자대학교', short: 'EWHA', color: '#00664F', logo: 'assets/univ/ewha.png' }
   ];
   let goalUniv = null;
   let goalSheet = null;
@@ -3429,6 +3429,31 @@
       <text x="32" y="45" text-anchor="middle" font-size="23" font-weight="800" font-family="Georgia, 'Times New Roman', serif" fill="currentColor">${esc(ch)}</text>
     </svg>`;
   }
+  /* v18 — 실제 대학 로고(assets/univ/*) 렌더링 헬퍼. 로고가 없거나 실패하면 기존 실드로 폴백. */
+  function univLogoOf(u) {
+    const p = u && univById(u.id);
+    return (p && p.logo) ? p.logo : '';
+  }
+  function univPickLogoHTML(p) {
+    if (!p.logo) return `<span class="gs-dot" style="background:${p.color}"></span>`;
+    return `<span class="gs-logo" data-logo="${esc(p.id)}"><img src="${esc(p.logo)}" alt="" draggable="false" loading="lazy" onerror="this.style.display='none';this.parentNode.classList.add('broken')"></span>`;
+  }
+  function univBadgeHTML(u) {
+    const logo = univLogoOf(u);
+    const fb = `<span class="bd-univ-fb" data-testid="home-goal-crest">${univCrestSVG(u)}</span>`;
+    if (logo) {
+      return `<div class="bd-univ-badge" data-testid="home-goal-logo">
+          <img class="bd-univ-logo" data-testid="home-goal-logo-img" src="${esc(logo)}" alt="" draggable="false" onerror="this.parentNode.classList.add('fallback');this.remove()">
+          ${fb}
+        </div>`;
+    }
+    return `<div class="bd-univ-badge fallback" data-testid="home-goal-logo">${fb}</div>`;
+  }
+  function univGhostHTML(u) {
+    const logo = univLogoOf(u);
+    if (!logo) return '';
+    return `<span class="bd-univ-ghost" data-testid="home-goal-ghost"><img src="${esc(logo)}" alt="" draggable="false"></span>`;
+  }
   function goalUnivRowHTML() {
     if (!goalUniv) {
       return `<button type="button" class="bd-goal-btn" data-action="goal-open" data-testid="home-goal-set">
@@ -3436,9 +3461,13 @@
       </button>`;
     }
     const full = `${goalUniv.name}${goalUniv.dept ? ' ' + goalUniv.dept : ''}`;
+    const logo = univLogoOf(goalUniv);
+    const lead = logo
+      ? `<span class="bdg-logo" data-testid="home-goal-bar-logo"><img src="${esc(logo)}" alt="" draggable="false" onerror="this.style.display='none';this.parentNode.classList.add('broken')"></span>`
+      : `<span class="bdg-emoji" aria-hidden="true">🎯</span>`;
     return `<div class="bd-goal-bar" data-testid="home-goal-bar">
       <button type="button" class="bdg-main" data-action="goal-open" data-testid="home-goal-change">
-        <span class="bdg-emoji" aria-hidden="true">🎯</span>
+        ${lead}
         <span class="bdg-name" data-testid="home-goal-name">${esc(full)}</span>
         <span class="bdg-change">변경</span>
       </button>
@@ -3448,7 +3477,7 @@
   function goalSheetHTML() {
     const g = goalSheet || { sel: null, customName: '', dept: '' };
     const cards = UNIV_PRESETS.map((p) => `<button type="button" class="gs-pick${g.sel === p.id ? ' on' : ''}" data-action="goal-pick" data-id="${p.id}" data-testid="goal-pick-${p.id}" aria-pressed="${g.sel === p.id}">
-        <span class="gs-dot" style="background:${p.color}"></span>
+        ${univPickLogoHTML(p)}
         <span class="gs-nm">${esc(p.name)}</span>
         <span class="gs-ab" style="color:${p.color}">${esc(p.short)}</span>
       </button>`).join('');
@@ -3462,7 +3491,7 @@
         <div class="gs-grid" role="group" aria-label="대학 선택">
           ${cards}
           <button type="button" class="gs-pick gs-custom-pick${customOn ? ' on' : ''}" data-action="goal-pick" data-id="custom" data-testid="goal-pick-custom" aria-pressed="${customOn}">
-            <span class="gs-dot" style="background:${UNIV_DEFAULT_COLOR}"></span>
+            <span class="gs-logo gs-logo-plus" style="color:${UNIV_DEFAULT_COLOR}" aria-hidden="true">+</span>
             <span class="gs-nm">직접 입력</span>
             <span class="gs-ab" style="color:${UNIV_DEFAULT_COLOR}">MY UNIV.</span>
           </button>
@@ -3542,7 +3571,8 @@
     const heroVars = gu ? ` style="--uv:${esc(gu.color)};--uv-l:${esc(univLighten(gu.color, 0.16))}"` : '';
     const heroArt = gu ? `<div class="bd-univ-art" aria-hidden="true">
           <span class="bd-univ-wm" data-testid="home-goal-watermark" style="font-size:${univWatermarkSize(gu.short)}px">${esc(gu.short)}</span>
-          <span class="bd-univ-crest" data-testid="home-goal-crest">${univCrestSVG(gu)}</span>
+          ${univGhostHTML(gu)}
+          ${univBadgeHTML(gu)}
         </div>` : '';
 
     let summaryHTML = '';
@@ -6237,7 +6267,7 @@
     return '';
   }
   function taskAriaChecked(mark) { return mark === 'done' ? 'true' : mark === 'half' ? 'mixed' : 'false'; }
-  function taskStateLabel(mark) { return mark === 'done' ? '했다' : mark === 'half' ? '일부' : mark === 'miss' ? '못 했다' : '안 함'; }
+  function taskStateLabel(mark) { return mark === 'done' ? '했다' : mark === 'half' ? '일부' : mark === 'miss' ? '못함' : '안 함'; }
   function todayStamp() { return dateKeyOf(new Date()); }
   function todayPlanDayIdx(plan) {
     const pl = plan || buildWeekPlan();

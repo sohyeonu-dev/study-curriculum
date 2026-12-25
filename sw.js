@@ -1,5 +1,5 @@
 /* 오프라인에서도 열리게 앱 셸 + 커리큘럼 DB를 캐시한다. */
-const CACHE = 'curri-shell-v21';
+const CACHE = 'curri-shell-v22';
 const SHELL = [
   './',
   './index.html',
@@ -8,7 +8,24 @@ const SHELL = [
   './manifest.json',
   './data/curriculum_db.json',
   './icons/icon-192.png',
-  './icons/icon-512.png'
+  './icons/icon-512.png',
+  './assets/univ/snu.svg',
+  './assets/univ/yonsei.png',
+  './assets/univ/korea.svg',
+  './assets/univ/kaist.svg',
+  './assets/univ/postech.png',
+  './assets/univ/sogang.png',
+  './assets/univ/skku.png',
+  './assets/univ/hanyang.png',
+  './assets/univ/cau.svg',
+  './assets/univ/khu.png',
+  './assets/univ/hufs.svg',
+  './assets/univ/uos.svg',
+  './assets/univ/konkuk.png',
+  './assets/univ/dongguk.png',
+  './assets/univ/pnu.svg',
+  './assets/univ/knu.png',
+  './assets/univ/ewha.png'
 ];
 
 self.addEventListener('install', (event) => {

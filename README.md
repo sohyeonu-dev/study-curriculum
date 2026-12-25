@@ -297,7 +297,7 @@ Playwright(headless Chromium, 모바일 390×844(touch) + 데스크톱 1280×800
 - **총정리본 = 옆으로 넘기는 책**: 페이지 6장 = 국어·수학·영어·통사·통과 각 과목 페이지(등급·진단 한 줄·하루 배정 시간·핵심 순서·고른 선생님/실측 강좌·커리큘럼 책 덱·플랫폼 매칭·추천 교재·주의점·맨 밑 1~2줄 요약) + 마지막 하루 시간 배분 페이지. 페이지 표시 `1 / 6`, 점 인디케이터, 좌우 화살표·드래그·스크롤 스냅. `내가 고른 선생님` 요약과 `로드맵 보기`·`이번 주 체크리스트`·`입력에서 플랫폼·등급 다시 고르기`·`국어부터 다시 보기` 버튼 유지. A4 인쇄(`buildPrint`)는 기존 1장 요약 그대로(인쇄 시 #app 숨김, 스와이프 UI는 인쇄 시트로 펼쳐짐).
 - **플랫폼 맞춤 설명**: `WHY_LINE`(과목×밴드) + DB 인사이트 칩의 `headline/sub/path/books/watch` + 함정 문구를 지금 고른 플랫폼 기준으로 바꿔 보여준다. 대성마이맥은 `curriculum_lectures` 실측 공식 강좌명(알파테크닉·Ace Of Base·기출 마그마·세젤쉬·미친개념·김승리 [Frame]·T.1.M·홍지운 구원의 서막·R`gorithm·이명학 일리·이영수 0 gram & 0 voca·최여름 BLZA SUMMER 2 등), 라이브·독학·복수 플랫폼은 강좌명 없는 일반 설명(`WHY_LINE_GENERIC`). 플랫폼을 바꾸면 즉시 반영.
 - **대성마이맥 수학 1순위 = 김범준**: 사용자 확인("수학")에 따라 `teacherRanking`에서 `mimac` 수학만 김범준을 맨 위로 고정(다른 과목·다른 플랫폼 순위 불변 — 대성마이맥 국어는 기존 1순위 김승리 유지). DB `mimac.subjects.math.course_lectures.courses`에 김범준 2027 시즌 모바일 강좌 페이지 실측 12강좌(Starting Block·KICE Anatomy·The Hurdling 각 4과목, 강좌구성 N강, 2026-12-23 확인) 추가 + `lineup` 기존 등록. 평균 강의시간은 페이지에 표시되지 않아 미표시(45분 가정).
-- **주간 체크리스트**: `오늘 못 했어 · 자동 재조정` 버튼·안내·재조정 규칙 footer 제거(핸들러는 유지, UI 비노출). 각 항목을 누를 때마다 **○(했다) → △(일부) → ✕(못 했다) → 빈칸** 순환(`data-state`, `aria-checked="true|mixed|false"`, 색·아이콘·라벨). 저장은 `curri_progress_v1`의 `p.mark[id]='done'|'half'|'miss'`(+ 기존 `p.checked[id]`는 `done`으로 마이그레이션·저장). 진행률은 ○=1·△=0.5 기준, 헤더에 `○n △n ✕n` 별도 표기, 요일 탭 카운트·인쇄 체크리스트(`○/△/✕/☐`)도 반영. **오늘 요일 탭이 기본 활성**(`state.dayPicked` 전까지 날짜 바뀌면 다시 오늘로).
+- **주간 체크리스트**: `오늘 못 했어 · 자동 재조정` 버튼·안내·재조정 규칙 footer 제거(핸들러는 유지, UI 비노출). 각 항목을 누를 때마다 **○(했다) → △(일부) → ✕(못함) → 빈칸** 순환(`data-state`, `aria-checked="true|mixed|false"`, 색·아이콘·라벨). 저장은 `curri_progress_v1`의 `p.mark[id]='done'|'half'|'miss'`(+ 기존 `p.checked[id]`는 `done`으로 마이그레이션·저장). 진행률은 ○=1·△=0.5 기준, 헤더에 `○n △n ✕n` 별도 표기, 요일 탭 카운트·인쇄 체크리스트(`○/△/✕/☐`)도 반영. **오늘 요일 탭이 기본 활성**(`state.dayPicked` 전까지 날짜 바뀌면 다시 오늘로).
 - **관리자 뷰**(`state.view='admin'`): 입력 화면 상단·하단 및 로드맵/주간 상단의 작은 `관리자` 버튼으로 진입. DB 요약 카드(버전·기준일·출처·플랫폼·과목·강사·실측 강좌 수·인사이트 칩), 플랫폼→과목→강사→공식 강좌 표(강좌명·강수·평균·분기 배정·상태) + 전체 검색 필터, 등급별 `bands` 표, `platform_hint` 표, 선택 항목 원시 JSON `<pre>` + 복사 버튼 + `curriculum_db.json 내려받기`, `curri_state_v1`/`curri_progress_v1` JSON 뷰어 + 초기화 버튼, 관리자 메모(`localStorage curri_admin_notes`). 인쇄 시 관리자 뷰는 빠짐(#app 숨김).
 - **캐시**: `sw.js` `CACHE = 'curri-shell-v11'`.
 
@@ -676,3 +676,23 @@ Playwright(headless Chromium, 모바일 390×844(touch) + 데스크톱 1280×800
 - `sw.js` **`CACHE = 'curri-shell-v21'`**.
 - 검증: `../study-curriculum-deploy-verify/v17_verify.py` → `v17_verify_report.json` (로컬 PASS), `v17_verify.py live` → `v17_live_verify_report.json` (라이브 PASS).
 - v17 검증 스크린샷: `live_v17_weekly_clean_mobile.png`, `live_v17_weekly_carryover_mobile.png`, `live_v17_home_univ_banner_mobile.png`, `live_v17_home_univ_picker_mobile.png` 외 `v17_local_*`·`live_v17_*`.
+
+
+## v18 — 목표 대학 실제 로고(17개 대학) 배너·선택 시트 적용 · 주간 체크 '못함' 라벨 (2026-12-25)
+
+### 1) 목표 대학 실제 로고 — `assets/univ/*` 17개 대학 로컬 저장
+- D-day 배너의 자체 제작 실드 SVG 크레스트를 없애고, 17개 프리셋 대학의 **실제 공식 교표·엠블럼**을 로컬 파일(`assets/univ/{id}.svg` 또는 `.png`)로 저장해 적용했습니다(외부 hotlink 0).
+- 배너: 오른쪽 위에 **흰 반투명 원형 메달리온**(모바일 92px · 360px 이하 84px · 880px 이상 104px, `right:212px`로 `D-328` 왼쪽) 안에 실제 로고를 원색 그대로 표시하고, 아래 오른쪽에 같은 로고를 저불투명도(`opacity:.10`) 고스트 워터마크로 깔았습니다. 기존 교명 워터마크(`SNU`·`KOREA UNIV.` …)는 그대로 유지합니다.
+- 선택 시트(`목표 대학 설정`): 각 대학 카드의 색 점 대신 28px 로고 아이콘(`.gs-logo`)을 표시하고, 420px 이하에서는 영문 약어(`SNU`·`YONSEI`)를 숨겨 대학명이 잘리지 않게 했습니다. `직접 입력`은 `+` 아이콘.
+- 배너 아래 `🎯 서울대학교 기계공학부 · 변경` 바: 프리셋 대학은 🎯 대신 28px 로고 아이콘(`.bdg-logo`)을 표시합니다(직접 입력은 🎯 유지).
+- 로고가 없거나 로드에 실패하면(`onerror`) 기존 실드 SVG(`fallback`)로 자동 폴백합니다. `직접 입력` 대학도 기존 실드.
+- 로고 출처: 서울대·고려대·KAIST·한국외국어대·서울시립대·부산대·중앙대는 Wikimedia Commons/한국어 위키백과 SVG, 연세대·한양대·서강대는 Wikimedia Commons 엠블럼, 경희대(`대학휘장-01.png`)·건국대(`Emblem_g.png`)·POSTECH(`POSTECH_emblem_basic.png`)·성균관대(`SymbolMark.jpg`)·경북대(`emblem 15-1.jpg`)·동국대(공식 심벌)·이화여대(`symbol-mark.png`)는 각 대학 공식 UI 페이지 파일입니다.
+- 지원 17개: `snu`·`yonsei`·`korea`·`kaist`·`postech`·`sogang`·`skku`·`hanyang`·`cau`·`khu`·`hufs`·`uos`·`konkuk`·`dongguk`·`pnu`·`knu`·`ewha`.
+
+### 2) 주간 체크 상태 배지 — `'못 했다'` → `'못함'`
+- `taskStateLabel('miss')`를 **`'못함'`**으로 변경했습니다. 주간 체크리스트의 상태 배지(`.task-tag.state.st-miss`)와 `aria-label`이 모두 `못함`으로 표시됩니다.
+
+### 3) 캐시 · 검증
+- `sw.js` **`CACHE = 'curri-shell-v22'`**, `SHELL` 프리캐시에 `assets/univ/*` 17개 추가.
+- 검증: `../study-curriculum-deploy-verify/v18_verify.py` → `v18_verify_report.json` (로컬 PASS), `v18_verify.py live` → `v18_live_verify_report.json` (라이브 PASS).
+- v18 검증 스크린샷: `live_v18_snu_banner_mobile.png`, `live_v18_korea_banner_mobile.png`, `live_v18_yonsei_banner_mobile.png`, `live_v18_univ_picker_mobile.png`, `live_v18_weekly_miss_mobile.png`.
