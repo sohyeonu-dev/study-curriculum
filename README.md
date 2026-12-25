@@ -696,3 +696,24 @@ Playwright(headless Chromium, 모바일 390×844(touch) + 데스크톱 1280×800
 - `sw.js` **`CACHE = 'curri-shell-v22'`**, `SHELL` 프리캐시에 `assets/univ/*` 17개 추가.
 - 검증: `../study-curriculum-deploy-verify/v18_verify.py` → `v18_verify_report.json` (로컬 PASS), `v18_verify.py live` → `v18_live_verify_report.json` (라이브 PASS).
 - v18 검증 스크린샷: `live_v18_snu_banner_mobile.png`, `live_v18_korea_banner_mobile.png`, `live_v18_yonsei_banner_mobile.png`, `live_v18_univ_picker_mobile.png`, `live_v18_weekly_miss_mobile.png`.
+
+
+## v19 — 목표 대학 17개 공식 학과·학부 검색·선택 피커 (2026-12-25)
+
+### 1) 목표 대학 설정 시트 — 공식 학과·학부 피커
+- `data/univ_departments.json`(17개 대학 · 245개 단과대 · 1,056개 공식 학과·학부)을 부트에서 병렬 로드하고, 시트를 열 때 아직 없으면 지연 로드합니다. `sw.js` `SHELL` 프리캐시에도 넣어 오프라인에서도 목록이 뜹니다.
+- 프리셋 대학(서울대·연세대·고려대·KAIST·POSTECH·서강대·성균관대·한양대·중앙대·경희대·한국외국어대·서울시립대·건국대·동국대·부산대·경북대·이화여대)을 고르면 `학과·목표 (선택)` 자유 입력칸 대신 **공식 학과 피커**가 나옵니다.
+  - **검색창**: 입력할 때마다 실시간 부분 문자열 검색(`기계`→기계공학부, `의예`→의예과)과 **초성 검색**(`ㄱㄱ`→기계공학부·고고미술사학과 등)을 지원합니다. 검색 중에는 단과대 필터가 자동으로 `전체`로 풀리고 결과마다 단과대 이름을 함께 보여줍니다.
+  - **단과대 필터 칩**: `전체` + 그 대학의 모든 단과대를 가로 스크롤 칩으로 고릅니다(예: 서울대 16개 단과대 → 17개 칩).
+  - **학과 버튼 목록**: 최대 228px 스크롤 영역에 학과 버튼이 나오고, 누르면 즉시 선택 하이라이트 + `선택: 학과명` 줄이 뜹니다. 같은 버튼을 다시 누르거나 `선택 안 함`으로 해제합니다.
+  - **`직접 입력` 토글**: 목록에 없는 특수 목표·자유전공 세부 희망을 적을 수 있고, `목록에서 선택`으로 되돌아가면 공식 선택이 그대로 유지됩니다(적어 둔 문구도 보존).
+  - 목록을 불러오지 못하면(오프라인 첫 방문 등) 자동으로 **직접 입력 폴백**으로 넘어가고 안내 문구를 보여줍니다.
+- **대학 선택은 한 줄로 접힘**: 대학을 고르면 17개 그리드가 `선택한 대학 [로고] 서울대학교 [대학 변경]` 한 줄로 접혀 피커와 버튼이 한 화면에 들어옵니다. `대학 변경`을 누르면 그리드가 다시 열립니다.
+- **대학을 바꾸면 학과 선택·검색어·단과대 필터가 초기화**됩니다(`서울대 의예과`가 `KAIST`에 남지 않음 — KAIST에는 의예과가 없고 25개 학과만 표시).
+- `직접 입력` 대학은 기존처럼 대학명·학과 자유 입력칸을 그대로 씁니다.
+- D-day 배너 아래 바는 `[로고] 서울대학교 기계공학부 · 변경`처럼 대학명 + 선택한 공식 학과를 표시하고 `localStorage curri_goal_univ_v1.dept`에 40자까지 저장합니다(새로고침 유지).
+
+### 2) 캐시 · 검증
+- `sw.js` **`CACHE = 'curri-shell-v23'`**, `SHELL` 프리캐시에 `./data/univ_departments.json` 추가.
+- 검증: `../study-curriculum-deploy-verify/v19_verify.py` → `v19_verify_report.json` (로컬 PASS), `v19_verify.py live` → `v19_live_verify_report.json` (라이브 PASS).
+- v19 검증 스크린샷: `live_v19_dept_picker_mobile.png`, `live_v19_dept_search_mobile.png`, `live_v19_home_banner_dept_mobile.png` 외 `v19_local_*`·`live_v19_*`.

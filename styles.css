@@ -2418,3 +2418,38 @@ button.wdb-back { border: 1px dashed var(--blue-line); cursor: pointer; font-fam
 .gs-input:focus { outline: none; border-color: var(--blue); }
 .gs-actions { display: flex; gap: 8px; margin-top: 14px; }
 .gs-actions .btn { flex: 1; justify-content: center; }
+
+/* v19 — 목표 대학 선택 시트: 공식 학과·학부 검색/단과대 칩/목록 피커 */
+.gs-grid[hidden] { display: none; }
+.gs-selected { display: flex; align-items: center; gap: 9px; margin-top: 12px; padding: 8px 10px; border: 1.5px solid var(--blue-line); background: var(--blue-weak); border-radius: 14px; box-sizing: border-box; }
+.gs-sel-tx { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.gs-sel-k { font-size: 10px; font-weight: 800; color: var(--blue-dark); letter-spacing: -.01em; }
+.gs-sel-nm { font-size: 13.5px; font-weight: 800; letter-spacing: -.02em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gs-mode-btn { flex: none; border: 1.5px solid var(--line); background: #fff; color: var(--text-2); font-size: 11px; font-weight: 800; border-radius: 999px; padding: 6px 10px; min-height: 30px; cursor: pointer; white-space: nowrap; font-family: inherit; box-sizing: border-box; }
+.gs-mode-btn.on { border-color: var(--blue); background: var(--blue-weak); color: var(--blue-dark); }
+.gs-dept-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.gs-dept-head .gs-label { margin: 0; }
+.gs-search { margin-top: 6px; padding: 9px 11px; font-size: 13px; -webkit-appearance: none; appearance: none; }
+.gs-college-chips { display: flex; gap: 6px; overflow-x: auto; margin-top: 8px; padding: 2px 1px 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.gs-college-chips::-webkit-scrollbar { display: none; }
+.gs-chip { flex: none; white-space: nowrap; border: 1.5px solid var(--line); background: #fff; color: var(--text-2); font-size: 11px; font-weight: 800; border-radius: 999px; padding: 6px 10px; min-height: 30px; cursor: pointer; font-family: inherit; box-sizing: border-box; }
+.gs-chip.on { border-color: var(--blue); background: var(--blue-weak); color: var(--blue-dark); box-shadow: 0 0 0 1px var(--blue) inset; }
+.gs-dept-current { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; min-height: 24px; font-size: 11.5px; font-weight: 700; color: var(--sub); }
+.gs-dept-current.has { color: var(--text-2); }
+.gs-dc-tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-dc-tx.muted { font-weight: 600; color: var(--sub); }
+.gs-dc-tx b { color: var(--blue-dark); font-weight: 800; }
+.gs-dc-none { flex: none; border: 0; background: transparent; color: var(--sub); font-size: 11px; font-weight: 800; padding: 4px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; font-family: inherit; }
+.gs-dept-body { min-height: 40px; }
+.gs-dept-count { font-size: 10.5px; font-weight: 700; color: var(--sub); margin: 2px 0 5px; }
+.gs-dept-list { display: grid; grid-template-columns: 1fr; gap: 6px; max-height: 228px; overflow-y: auto; padding: 1px 2px 2px 1px; box-sizing: border-box; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+@media (min-width: 500px) { .gs-dept-list { grid-template-columns: 1fr 1fr; } }
+.gs-dept-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; box-sizing: border-box; border: 1.5px solid var(--line); background: #fff; border-radius: 11px; padding: 8px 10px; text-align: left; min-height: 40px; cursor: pointer; font-family: inherit; }
+.gs-di-name { font-size: 12.5px; font-weight: 700; color: var(--text); letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.gs-di-col { font-size: 10px; font-weight: 700; color: var(--sub); flex: none; max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.gs-dept-item.on { border-color: var(--blue); background: var(--blue-weak); box-shadow: 0 0 0 1px var(--blue) inset; }
+.gs-dept-item.on .gs-di-name { color: var(--blue-dark); font-weight: 800; }
+.gs-dept-empty { padding: 16px 10px; text-align: center; font-size: 12px; font-weight: 600; color: var(--sub); background: #F8FAFC; border-radius: 12px; line-height: 1.5; word-break: keep-all; }
+.gs-dept-loading { padding: 18px 10px; text-align: center; font-size: 12px; font-weight: 700; color: var(--sub); }
+.gs-dept-note { margin: 4px 0 6px; font-size: 11.5px; font-weight: 600; color: var(--sub); line-height: 1.4; }
+.gs-dept-hint { margin-top: 10px; padding: 12px; border-radius: 12px; background: #F8FAFC; font-size: 11.5px; font-weight: 600; color: var(--sub); line-height: 1.45; text-align: center; word-break: keep-all; }

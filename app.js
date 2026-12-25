@@ -3378,6 +3378,66 @@
   ];
   let goalUniv = null;
   let goalSheet = null;
+  /* v19 — 17개 대학 공식 학과·학부 목록(data/univ_departments.json): 부트에서 병렬 로드 + 시트 열 때 지연 로드 */
+  let UNIV_DEPT_DB = null;
+  let univDeptPromise = null;
+  let univDeptFailed = false;
+  function loadUnivDepts() {
+    if (UNIV_DEPT_DB) return Promise.resolve(UNIV_DEPT_DB);
+    if (univDeptPromise) return univDeptPromise;
+    univDeptFailed = false;
+    univDeptPromise = fetch('./data/univ_departments.json', { cache: 'no-cache' })
+      .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then((d) => {
+        UNIV_DEPT_DB = (d && d.universities && typeof d.universities === 'object') ? d.universities : {};
+        return UNIV_DEPT_DB;
+      })
+      .catch(() => { univDeptFailed = true; univDeptPromise = null; return null; });
+    return univDeptPromise;
+  }
+  function univDeptList(uid) {
+    const u = UNIV_DEPT_DB && UNIV_DEPT_DB[uid];
+    if (!u || !Array.isArray(u.colleges)) return null;
+    const items = [];
+    u.colleges.forEach((c) => {
+      (c.departments || []).forEach((d) => items.push({ dept: String(d), college: String(c.college || '') }));
+    });
+    return items;
+  }
+  const HANGUL_CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  function chosungOf(str) {
+    let out = '';
+    const s = String(str || '');
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      if (c >= 0xAC00 && c <= 0xD7A3) out += HANGUL_CHO.charAt(Math.floor((c - 0xAC00) / 588));
+      else out += s.charAt(i);
+    }
+    return out;
+  }
+  function deptMatches(dept, q) {
+    const nq = String(q || '').trim().toLowerCase().replace(/\s+/g, '');
+    if (!nq) return true;
+    const norm = String(dept || '').toLowerCase().replace(/\s+/g, '');
+    if (norm.indexOf(nq) >= 0) return true;
+    if (/[ㄱ-ㅎ]/.test(nq)) return chosungOf(norm).indexOf(nq) >= 0;
+    return false;
+  }
+  function goalDeptInList(uid, dept) {
+    const items = univDeptList(uid);
+    if (!items || !dept) return false;
+    for (let i = 0; i < items.length; i++) if (items[i].dept === dept) return true;
+    return false;
+  }
+  function goalSheetDept(g) {
+    if (!g) return '';
+    if (g.sel === 'custom') return String(g.deptCustom || '');
+    if (g.deptMode === 'custom') return String(g.deptCustom || '');
+    if (g.deptSel) return String(g.deptSel);
+    if (g.deptPending) return String(g.deptPending);
+    if (g.sel && !univDeptList(g.sel)) return String(g.deptCustom || ''); /* v19 — 목록 로드 실패 시 직접 입력 폴백 */
+    return '';
+  }
   function univLighten(hex, amt) {
     const m = /^#?([0-9a-fA-F]{6})$/.exec(String(hex || ''));
     if (!m) return '#2F4BB5';
@@ -3406,7 +3466,7 @@
         name: String(o.name).slice(0, 24),
         short: (pre ? pre.short : String(o.short || customUnivShort(o.name))).slice(0, 16),
         color: pre ? pre.color : (/^#[0-9a-fA-F]{6}$/.test(o.color || '') ? o.color : UNIV_DEFAULT_COLOR),
-        dept: String(o.dept || '').slice(0, 24)
+        dept: String(o.dept || '').slice(0, 40)
       };
     } catch (e) { goalUniv = null; }
   }
@@ -3468,42 +3528,131 @@
     return `<div class="bd-goal-bar" data-testid="home-goal-bar">
       <button type="button" class="bdg-main" data-action="goal-open" data-testid="home-goal-change">
         ${lead}
-        <span class="bdg-name" data-testid="home-goal-name">${esc(full)}</span>
+        <span class="bdg-name" data-testid="home-goal-name" title="${esc(full)}">${esc(full)}</span>
         <span class="bdg-change">변경</span>
       </button>
       <button type="button" class="bdg-clear" data-action="goal-clear" data-testid="home-goal-clear">설정 해제</button>
     </div>`;
   }
+  function goalCollegeChipsHTML(uid, g) {
+    const items = univDeptList(uid) || [];
+    const cols = [];
+    items.forEach((it) => { if (it.college && cols.indexOf(it.college) < 0) cols.push(it.college); });
+    const chip = (label, val, tid) => `<button type="button" class="gs-chip${g.deptCollege === val ? ' on' : ''}" data-action="goal-college" data-college="${esc(val)}" data-testid="${tid}" aria-pressed="${g.deptCollege === val}">${esc(label)}</button>`;
+    return chip('전체', '전체', 'goal-college-all') + cols.map((c) => chip(c, c, 'goal-college-chip')).join('');
+  }
+  function goalDeptCurrentHTML(g) {
+    if (g.deptSel) {
+      return `<div class="gs-dept-current has" data-testid="goal-dept-current">
+        <span class="gs-dc-tx">선택: <b data-testid="goal-dept-current-name">${esc(g.deptSel)}</b></span>
+        <button type="button" class="gs-dc-none" data-action="goal-dept-clear" data-testid="goal-dept-none">선택 안 함</button>
+      </div>`;
+    }
+    return `<div class="gs-dept-current" data-testid="goal-dept-current"><span class="gs-dc-tx muted">아직 학과를 고르지 않았어요</span></div>`;
+  }
+  function goalDeptBodyHTML(uid, g) {
+    const items = univDeptList(uid) || [];
+    const q = String(g.deptQ || '').trim();
+    const col = g.deptCollege || '전체';
+    let rows;
+    if (q) rows = items.filter((it) => deptMatches(it.dept, q));
+    else if (col !== '전체') rows = items.filter((it) => it.college === col);
+    else rows = items;
+    const showCol = !!q || col === '전체';
+    const countText = q ? `검색 결과 ${rows.length}개` : (col !== '전체' ? `${col} · ${rows.length}개` : `전체 ${rows.length}개`);
+    if (!rows.length) {
+      return `<div class="gs-dept-count" data-testid="goal-dept-count">${esc(countText)}</div>
+        <div class="gs-dept-empty" data-testid="goal-dept-empty">검색 결과가 없어요. 다른 검색어를 쓰거나 <b>직접 입력</b>으로 적어 주세요.</div>`;
+    }
+    const list = rows.map((it) => {
+      const on = g.deptSel === it.dept;
+      return `<button type="button" class="gs-dept-item${on ? ' on' : ''}" data-action="goal-dept-pick" data-dept="${esc(it.dept)}" data-testid="goal-dept-item" aria-pressed="${on}">
+          <span class="gs-di-name">${esc(it.dept)}</span>${showCol ? `<span class="gs-di-col">${esc(it.college)}</span>` : ''}
+        </button>`;
+    }).join('');
+    return `<div class="gs-dept-count" data-testid="goal-dept-count">${esc(countText)}</div>
+      <div class="gs-dept-list" data-testid="goal-dept-list" role="group" aria-label="학과 목록">${list}</div>`;
+  }
+  function goalDeptPickerHTML(uid, g) {
+    const items = univDeptList(uid);
+    const customOn = g.deptMode === 'custom';
+    const head = `<div class="gs-dept-head">
+        <span class="gs-label" id="goal-dept-label">학과·학부 (선택)</span>
+        <button type="button" class="gs-mode-btn${customOn ? ' on' : ''}" data-action="goal-dept-mode" data-mode="${customOn ? 'list' : 'custom'}" data-testid="goal-dept-mode" aria-pressed="${customOn}">${customOn ? '목록에서 선택' : '직접 입력'}</button>
+      </div>`;
+    if (customOn) {
+      return `<div class="gs-dept gs-dept-picker" data-testid="goal-dept-picker">
+        ${head}
+        <input type="text" id="goal-dept-input" class="gs-input" data-testid="goal-dept-input" maxlength="40" autocomplete="off" placeholder="예: 기계공학부 · 자유전공학부" value="${esc(g.deptCustom || '')}">
+      </div>`;
+    }
+    if (!items) {
+      if (!univDeptFailed && !UNIV_DEPT_DB) {
+        return `<div class="gs-dept gs-dept-picker" data-testid="goal-dept-picker">${head}<div class="gs-dept-loading" data-testid="goal-dept-loading">학과 목록 불러오는 중…</div></div>`;
+      }
+      return `<div class="gs-dept gs-dept-picker" data-testid="goal-dept-picker">
+        ${head}
+        <div class="gs-dept-note" data-testid="goal-dept-fallback-note">학과 목록을 불러오지 못했어요. 직접 입력해 주세요.</div>
+        <input type="text" id="goal-dept-input" class="gs-input" data-testid="goal-dept-input" maxlength="40" autocomplete="off" placeholder="예: 기계공학부" value="${esc(g.deptCustom || '')}">
+      </div>`;
+    }
+    return `<div class="gs-dept gs-dept-picker" data-testid="goal-dept-picker">
+      ${head}
+      <input type="search" id="goal-dept-search" class="gs-input gs-search" data-testid="goal-dept-search" autocomplete="off" enterkeyhint="search" aria-labelledby="goal-dept-label" placeholder="학과 검색 — 예: 기계, 컴퓨터, 의예, ㄱㄱ" value="${esc(g.deptQ || '')}">
+      <div class="gs-college-chips" id="goal-college-chips" data-testid="goal-college-chips" role="group" aria-label="단과대 필터">${goalCollegeChipsHTML(uid, g)}</div>
+      <div id="goal-dept-current-host">${goalDeptCurrentHTML(g)}</div>
+      <div class="gs-dept-body" id="goal-dept-body" data-testid="goal-dept-body">${goalDeptBodyHTML(uid, g)}</div>
+    </div>`;
+  }
   function goalSheetHTML() {
-    const g = goalSheet || { sel: null, customName: '', dept: '' };
+    const g = goalSheet || { sel: null, customName: '', deptSel: '', deptCustom: '', deptMode: 'list', deptQ: '', deptCollege: '전체', gridOpen: true };
+    const pre = g.sel && g.sel !== 'custom' ? univById(g.sel) : null;
+    const customOn = g.sel === 'custom';
+    const gridOpen = !g.sel || !!g.gridOpen;
     const cards = UNIV_PRESETS.map((p) => `<button type="button" class="gs-pick${g.sel === p.id ? ' on' : ''}" data-action="goal-pick" data-id="${p.id}" data-testid="goal-pick-${p.id}" aria-pressed="${g.sel === p.id}">
         ${univPickLogoHTML(p)}
         <span class="gs-nm">${esc(p.name)}</span>
         <span class="gs-ab" style="color:${p.color}">${esc(p.short)}</span>
       </button>`).join('');
-    const customOn = g.sel === 'custom';
-    return `<div class="goal-back" id="goal-back" data-goalback="1" data-testid="goal-back">
-      <div class="goal-sheet" role="dialog" aria-modal="true" aria-label="목표 대학 설정" data-testid="goal-sheet">
-        <div class="gs-head">
-          <div class="gs-headtx"><b class="gs-title">목표 대학 설정</b><span class="gs-sub">고르면 수능 D-day 카드가 그 대학 컬러 배너로 바뀌어요.</span></div>
-          <button type="button" class="gs-x" data-action="goal-close" data-testid="goal-close" aria-label="닫기">✕</button>
-        </div>
-        <div class="gs-grid" role="group" aria-label="대학 선택">
+    const gridHTML = `<div class="gs-grid" role="group" aria-label="대학 선택" data-testid="goal-grid"${gridOpen ? '' : ' hidden'}>
           ${cards}
           <button type="button" class="gs-pick gs-custom-pick${customOn ? ' on' : ''}" data-action="goal-pick" data-id="custom" data-testid="goal-pick-custom" aria-pressed="${customOn}">
             <span class="gs-logo gs-logo-plus" style="color:${UNIV_DEFAULT_COLOR}" aria-hidden="true">+</span>
             <span class="gs-nm">직접 입력</span>
             <span class="gs-ab" style="color:${UNIV_DEFAULT_COLOR}">MY UNIV.</span>
           </button>
+        </div>`;
+    const selRow = !gridOpen ? `<div class="gs-selected" data-testid="goal-selected">
+          ${pre ? univPickLogoHTML(pre) : `<span class="gs-logo gs-logo-plus" style="color:${UNIV_DEFAULT_COLOR}" aria-hidden="true">+</span>`}
+          <span class="gs-sel-tx"><span class="gs-sel-k">${pre ? '선택한 대학' : '직접 입력'}</span><b class="gs-sel-nm" data-testid="goal-selected-name">${esc(pre ? pre.name : (g.customName || '대학명을 입력해 주세요'))}</b></span>
+          <button type="button" class="gs-mode-btn" data-action="goal-grid-open" data-testid="goal-grid-open">대학 변경</button>
+        </div>` : '';
+    let deptBox = '';
+    if (!gridOpen || !g.sel) {
+      if (customOn) {
+        deptBox = `<div class="gs-dept">
+          <label class="gs-label" for="goal-dept-input">학과·목표 (선택)</label>
+          <input type="text" id="goal-dept-input" class="gs-input" data-testid="goal-dept-input" maxlength="40" autocomplete="off" placeholder="예: 기계공학부" value="${esc(g.deptCustom || '')}">
+        </div>`;
+      } else if (pre) {
+        deptBox = goalDeptPickerHTML(pre.id, g);
+      } else {
+        deptBox = `<div class="gs-dept-hint" data-testid="goal-dept-hint">대학을 고르면 그 대학의 공식 학과·학부 목록에서 고를 수 있어요.</div>`;
+      }
+    }
+    return `<div class="goal-back" id="goal-back" data-goalback="1" data-testid="goal-back">
+      <div class="goal-sheet" role="dialog" aria-modal="true" aria-label="목표 대학 설정" data-testid="goal-sheet">
+        <div class="gs-head">
+          <div class="gs-headtx"><b class="gs-title">목표 대학 설정</b><span class="gs-sub">고르면 수능 D-day 카드가 그 대학 컬러 배너로 바뀌어요.</span></div>
+          <button type="button" class="gs-x" data-action="goal-close" data-testid="goal-close" aria-label="닫기">✕</button>
         </div>
-        <div class="gs-custom" data-testid="goal-custom-box"${customOn ? '' : ' hidden'}>
+        ${gridHTML}
+        ${selRow}
+        ${customOn && !gridOpen ? `<div class="gs-custom" data-testid="goal-custom-box">
           <label class="gs-label" for="goal-name-input">대학명</label>
           <input type="text" id="goal-name-input" class="gs-input" data-testid="goal-name-input" maxlength="24" autocomplete="off" placeholder="예: 한국해양대학교" value="${esc(g.customName || '')}">
-        </div>
-        <div class="gs-dept">
-          <label class="gs-label" for="goal-dept-input">학과·목표 (선택)</label>
-          <input type="text" id="goal-dept-input" class="gs-input" data-testid="goal-dept-input" maxlength="24" autocomplete="off" placeholder="예: 기계공학부" value="${esc(g.dept || '')}">
-        </div>
+        </div>` : ''}
+        ${deptBox}
         <div class="gs-actions">
           <button type="button" class="btn btn-ghost btn-sm" data-action="goal-close" data-testid="goal-cancel">취소</button>
           <button type="button" class="btn btn-primary btn-sm" data-action="goal-save" data-testid="goal-save">이 배너로 설정</button>
@@ -3511,13 +3660,39 @@
       </div>
     </div>`;
   }
+  function captureGoalSheetInputs() {
+    if (!goalSheet) return;
+    const nameEl = $('#goal-name-input'); if (nameEl) goalSheet.customName = nameEl.value;
+    const deptEl = $('#goal-dept-input'); if (deptEl) goalSheet.deptCustom = deptEl.value;
+    const qEl = $('#goal-dept-search'); if (qEl) goalSheet.deptQ = qEl.value;
+  }
+  function refreshGoalDeptBody() {
+    if (!goalSheet || !goalSheet.sel || goalSheet.sel === 'custom') return;
+    const uid = goalSheet.sel;
+    const chips = $('#goal-college-chips'); if (chips) chips.innerHTML = goalCollegeChipsHTML(uid, goalSheet);
+    const cur = $('#goal-dept-current-host'); if (cur) cur.innerHTML = goalDeptCurrentHTML(goalSheet);
+    const body = $('#goal-dept-body'); if (body) body.innerHTML = goalDeptBodyHTML(uid, goalSheet);
+  }
   function openGoalSheet() {
     const isPreset = goalUniv && univById(goalUniv.id);
+    const sel = goalUniv ? (isPreset ? goalUniv.id : 'custom') : null;
+    const savedDept = goalUniv ? String(goalUniv.dept || '') : '';
     goalSheet = {
-      sel: goalUniv ? (isPreset ? goalUniv.id : 'custom') : null,
+      sel,
       customName: goalUniv && !isPreset ? goalUniv.name : '',
-      dept: goalUniv ? goalUniv.dept : ''
+      deptSel: '', deptCustom: '', deptMode: 'list', deptQ: '', deptCollege: '전체', deptPending: '',
+      gridOpen: !sel
     };
+    if (sel === 'custom') {
+      goalSheet.deptCustom = savedDept;
+    } else if (sel && savedDept) {
+      if (univDeptList(sel)) {
+        if (goalDeptInList(sel, savedDept)) goalSheet.deptSel = savedDept;
+        else { goalSheet.deptCustom = savedDept; goalSheet.deptMode = 'custom'; }
+      } else {
+        goalSheet.deptPending = savedDept; goalSheet.deptCustom = savedDept;
+      }
+    }
     renderGoalSheet();
   }
   function closeGoalSheet() {
@@ -3527,18 +3702,28 @@
   }
   function renderGoalSheet() {
     if (!goalSheet) return;
+    if (goalSheet.deptPending && goalSheet.sel && goalSheet.sel !== 'custom' && univDeptList(goalSheet.sel)) {
+      const pd = goalSheet.deptPending; goalSheet.deptPending = '';
+      if (goalDeptInList(goalSheet.sel, pd)) { goalSheet.deptSel = pd; goalSheet.deptCustom = ''; goalSheet.deptMode = 'list'; }
+      else { goalSheet.deptCustom = pd; goalSheet.deptMode = 'custom'; }
+    }
     let host = $('#goal-sheet-host');
     if (!host) { host = document.createElement('div'); host.id = 'goal-sheet-host'; document.body.appendChild(host); }
+    const prevSheet = host.querySelector('.goal-sheet');
+    const prevScroll = prevSheet ? prevSheet.scrollTop : 0;
     host.innerHTML = goalSheetHTML();
+    const sheetEl = host.querySelector('.goal-sheet');
+    if (sheetEl && prevScroll) sheetEl.scrollTop = prevScroll;
+    const needLoad = goalSheet.sel && goalSheet.sel !== 'custom' && !UNIV_DEPT_DB && !univDeptList(goalSheet.sel) && !univDeptFailed && goalSheet.deptMode !== 'custom';
+    if (needLoad) loadUnivDepts().then(() => { if (goalSheet) renderGoalSheet(); });
   }
   function saveGoalFromSheet() {
     if (!goalSheet) return;
-    const deptEl = $('#goal-dept-input');
-    const dept = ((deptEl ? deptEl.value : goalSheet.dept) || '').trim().replace(/\s+/g, ' ').slice(0, 24);
+    captureGoalSheetInputs();
+    const dept = String(goalSheetDept(goalSheet) || '').trim().replace(/\s+/g, ' ').slice(0, 40);
     if (goalSheet.sel === 'custom') {
-      const nameEl = $('#goal-name-input');
-      const name = ((nameEl ? nameEl.value : goalSheet.customName) || '').trim().replace(/\s+/g, ' ');
-      if (!name) { toast('대학명을 입력해 주세요.'); if (nameEl) nameEl.focus(); return; }
+      const name = String(goalSheet.customName || '').trim().replace(/\s+/g, ' ');
+      if (!name) { toast('대학명을 입력해 주세요.'); const nameEl = $('#goal-name-input'); if (nameEl) nameEl.focus(); return; }
       goalUniv = { id: 'custom', name: name.slice(0, 24), short: customUnivShort(name), color: UNIV_DEFAULT_COLOR, dept };
     } else if (goalSheet.sel) {
       const p = univById(goalSheet.sel);
@@ -7856,11 +8041,57 @@
       case 'goal-close': { closeGoalSheet(); break; }
       case 'goal-pick': {
         if (!goalSheet) break;
-        const curName = $('#goal-name-input'); if (curName) goalSheet.customName = curName.value;
-        const curDept = $('#goal-dept-input'); if (curDept) goalSheet.dept = curDept.value;
-        goalSheet.sel = btn.getAttribute('data-id');
+        captureGoalSheetInputs();
+        const newSel = btn.getAttribute('data-id') || '';
+        const switched = newSel !== goalSheet.sel;
+        goalSheet.sel = newSel;
+        goalSheet.gridOpen = false;
+        if (switched) {
+          // v19 — 대학을 바꾸면 학과 선택·검색·단과대 필터를 깨끗이 초기화(서울대 의예과가 KAIST에 남지 않게)
+          goalSheet.deptSel = ''; goalSheet.deptCustom = ''; goalSheet.deptMode = 'list';
+          goalSheet.deptQ = ''; goalSheet.deptCollege = '전체'; goalSheet.deptPending = '';
+        }
         renderGoalSheet();
         if (goalSheet.sel === 'custom') { const inp = $('#goal-name-input'); if (inp) setTimeout(() => inp.focus(), 30); }
+        break;
+      }
+      case 'goal-grid-open': {
+        if (!goalSheet) break;
+        captureGoalSheetInputs();
+        goalSheet.gridOpen = true;
+        renderGoalSheet();
+        const se = $('.goal-sheet'); if (se) se.scrollTop = 0;
+        break;
+      }
+      case 'goal-dept-mode': {
+        if (!goalSheet) break;
+        captureGoalSheetInputs();
+        const mode = btn.getAttribute('data-mode') === 'custom' ? 'custom' : 'list';
+        goalSheet.deptMode = mode;
+        if (mode === 'custom' && !goalSheet.deptCustom) goalSheet.deptCustom = goalSheet.deptSel || '';
+        renderGoalSheet();
+        if (mode === 'custom') { const inp = $('#goal-dept-input'); if (inp) setTimeout(() => { inp.focus(); if (inp.select) inp.select(); }, 30); }
+        break;
+      }
+      case 'goal-college': {
+        if (!goalSheet) break;
+        goalSheet.deptCollege = btn.getAttribute('data-college') || '전체';
+        goalSheet.deptQ = '';
+        const qEl = $('#goal-dept-search'); if (qEl) qEl.value = '';
+        refreshGoalDeptBody();
+        break;
+      }
+      case 'goal-dept-pick': {
+        if (!goalSheet) break;
+        const d = btn.getAttribute('data-dept') || '';
+        goalSheet.deptSel = (goalSheet.deptSel === d) ? '' : d;
+        refreshGoalDeptBody();
+        break;
+      }
+      case 'goal-dept-clear': {
+        if (!goalSheet) break;
+        goalSheet.deptSel = '';
+        refreshGoalDeptBody();
         break;
       }
       case 'goal-save': { saveGoalFromSheet(); break; }
@@ -8059,6 +8290,14 @@
       }
       return;
     }
+    if (el && el.id === 'goal-dept-search' && goalSheet) {
+      goalSheet.deptQ = String(el.value || '');
+      if (goalSheet.deptQ.trim() && goalSheet.deptCollege !== '전체') goalSheet.deptCollege = '전체';
+      refreshGoalDeptBody();
+      return;
+    }
+    if (el && el.id === 'goal-dept-input' && goalSheet) { goalSheet.deptCustom = String(el.value || ''); return; }
+    if (el && el.id === 'goal-name-input' && goalSheet) { goalSheet.customName = String(el.value || ''); return; }
     if (el && el.getAttribute) {
       const act = el.getAttribute('data-action');
       if (act === 'alloc-slider') {
@@ -8209,6 +8448,7 @@
     (DB.sources || []).forEach((s) => { SOURCE_MAP[s.id] = s; });
     loadState();
     loadGoalUniv();
+    loadUnivDepts();
     state.chips = normalizeChips(state.chips, state.form);
     if (!state.platformTab || platformsOf(state.form).indexOf(state.platformTab) < 0) state.platformTab = platformsOf(state.form)[0] || null;
     loadProgress();

@@ -1,5 +1,5 @@
 /* 오프라인에서도 열리게 앱 셸 + 커리큘럼 DB를 캐시한다. */
-const CACHE = 'curri-shell-v22';
+const CACHE = 'curri-shell-v23';
 const SHELL = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const SHELL = [
   './app.js',
   './manifest.json',
   './data/curriculum_db.json',
+  './data/univ_departments.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './assets/univ/snu.svg',
