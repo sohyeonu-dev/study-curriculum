@@ -433,7 +433,6 @@
   const state = {
     view: 'home',
     form: clone(DEFAULT_FORM),
-    autoCarry: true,
     chips: {},
     activeSubject: 'korean', platformTab: null,
     quarter: 'Q1', subperiod: 'dec', weekIdx: 0, naesinWeekIdx: 0,
@@ -2607,7 +2606,7 @@
         quarter: state.quarter, subperiod: state.subperiod,
         weekIdx: state.weekIdx, naesinWeekIdx: state.naesinWeekIdx,
         lastCalendarDay: state.lastCalendarDay, weekManual: !!state.weekManual,
-        stepIdx: state.stepIdx, flowDone: state.flowDone, autoCarry: state.autoCarry !== false,
+        stepIdx: state.stepIdx, flowDone: state.flowDone,
         mockAdjust: state.mockAdjust || null,
         view: state.view === 'analyzing' ? 'steps' : state.view
       }));
@@ -2677,7 +2676,7 @@
       if (typeof s.lastCalendarDay === 'string') state.lastCalendarDay = s.lastCalendarDay;
       if (typeof s.weekManual === 'boolean') state.weekManual = s.weekManual;
       if (typeof s.flowDone === 'boolean') state.flowDone = s.flowDone;
-      if (typeof s.autoCarry === 'boolean') state.autoCarry = s.autoCarry;
+      // v17 — 자동 순연(밀린 일정 캐리오버)은 항상 켜짐: 예전에 꺼 둔 저장값(autoCarry:false 포함)은 읽지 않는다.
       if (s.mockAdjust && typeof s.mockAdjust === 'object' && s.mockAdjust.active) state.mockAdjust = s.mockAdjust;
       if (typeof s.stepIdx === 'number') state.stepIdx = Math.max(0, Math.min(STEP_COUNT - 1, s.stepIdx));
       // 저장된 상태 재방문: 이미 분석을 마친 화면(스텝·로드맵·주간)·플래너(주간·로드맵)이면 그 화면으로 돌아온다
@@ -2686,6 +2685,8 @@
       else if (s.view === 'home') state.view = 'home';
       else if (s.view === 'input') state.view = 'input';
       else if (s.view === 'mock') state.view = 'mock';
+      // v17 — 예전 저장본에 남아 있는 autoCarry 값은 무시하고 저장본에서도 지운다.
+      if ('autoCarry' in s) saveState();
     } catch (e) { /* 무시 */ }
   }
   function $quarterById(id) { return DB.csat_year_roadmap.quarters.find((q) => q.id === id); }
@@ -3259,7 +3260,7 @@
     } else {
       const title = v === 'roadmap' ? '맞춤 학습 로드맵' : v === 'mock' ? '모고 관리' : '주간 체크리스트';
       const sub = summaryShortText();
-      // v16 — 하단 탭(홈·플래너·모고·진단)이 있는 화면(weekly·mock)에서는 상단 왼쪽 뒤로가기를 뺀다.
+      // v16 — 하단 탭(홈·플래너·진단·모고)이 있는 화면(weekly·mock)에서는 상단 왼쪽 뒤로가기를 뺀다.
       // (로드맵은 하단 탭이 없으므로 기존 뒤로가기 유지)
       const showBack = !(v === 'weekly' || v === 'mock');
       inner = `<div class="topbar-inner">
@@ -3350,6 +3351,178 @@
       <button type="button" class="mab-undo" data-action="mock-undo-adjust" data-testid="mock-adjust-undo">되돌리기</button>
     </div>`;
   }
+  /* =========================================================
+     v17 — 목표 대학 설정: 메인 홈 D-day 카드 컬러 배너 + 대학 프리셋/직접 입력 시트
+     · localStorage `curri_goal_univ_v1` · 외부 이미지 없이 자체 SVG 실드/워터마크만 사용
+     ========================================================= */
+  const GOAL_UNIV_KEY = 'curri_goal_univ_v1';
+  const UNIV_DEFAULT_COLOR = '#1E40AF';
+  const UNIV_PRESETS = [
+    { id: 'snu', name: '서울대학교', short: 'SNU', color: '#0F0F70' },
+    { id: 'yonsei', name: '연세대학교', short: 'YONSEI', color: '#003876' },
+    { id: 'korea', name: '고려대학교', short: 'KOREA UNIV.', color: '#862633' },
+    { id: 'kaist', name: 'KAIST', short: 'KAIST', color: '#004191' },
+    { id: 'postech', name: 'POSTECH', short: 'POSTECH', color: '#C80150' },
+    { id: 'sogang', name: '서강대학교', short: 'SOGANG', color: '#B00020' },
+    { id: 'skku', name: '성균관대학교', short: 'SKKU', color: '#0C4F38' },
+    { id: 'hanyang', name: '한양대학교', short: 'HANYANG', color: '#0E4A84' },
+    { id: 'cau', name: '중앙대학교', short: 'CAU', color: '#1B4E9B' },
+    { id: 'khu', name: '경희대학교', short: 'KHU', color: '#8C1D28' },
+    { id: 'hufs', name: '한국외국어대학교', short: 'HUFS', color: '#005F6A' },
+    { id: 'uos', name: '서울시립대학교', short: 'UOS', color: '#004F9F' },
+    { id: 'konkuk', name: '건국대학교', short: 'KONKUK', color: '#036B3F' },
+    { id: 'dongguk', name: '동국대학교', short: 'DONGGUK', color: '#CB6015' },
+    { id: 'pnu', name: '부산대학교', short: 'PNU', color: '#0056A3' },
+    { id: 'knu', name: '경북대학교', short: 'KNU', color: '#C8102E' },
+    { id: 'ewha', name: '이화여자대학교', short: 'EWHA', color: '#00664F' }
+  ];
+  let goalUniv = null;
+  let goalSheet = null;
+  function univLighten(hex, amt) {
+    const m = /^#?([0-9a-fA-F]{6})$/.exec(String(hex || ''));
+    if (!m) return '#2F4BB5';
+    const n = parseInt(m[1], 16);
+    const f = (c) => Math.round(c + (255 - c) * amt);
+    return '#' + [f((n >> 16) & 255), f((n >> 8) & 255), f(n & 255)].map((c) => c.toString(16).padStart(2, '0')).join('');
+  }
+  function customUnivShort(name) {
+    const s = String(name || '').trim();
+    const latin = (s.match(/[A-Za-z]/g) || []).join('').toUpperCase();
+    if (latin.length >= 2) return latin.slice(0, 12);
+    const compact = s.replace(/\s+/g, '');
+    return (compact || 'MY UNIV.').slice(0, 6);
+  }
+  function univById(id) { return UNIV_PRESETS.filter((p) => p.id === id)[0] || null; }
+  function loadGoalUniv() {
+    try {
+      const raw = localStorage.getItem(GOAL_UNIV_KEY);
+      if (!raw) { goalUniv = null; return; }
+      const o = JSON.parse(raw);
+      if (!o || typeof o !== 'object' || !o.name) { goalUniv = null; return; }
+      const id = String(o.id || 'custom');
+      const pre = univById(id);
+      goalUniv = {
+        id: pre ? pre.id : 'custom',
+        name: String(o.name).slice(0, 24),
+        short: (pre ? pre.short : String(o.short || customUnivShort(o.name))).slice(0, 16),
+        color: pre ? pre.color : (/^#[0-9a-fA-F]{6}$/.test(o.color || '') ? o.color : UNIV_DEFAULT_COLOR),
+        dept: String(o.dept || '').slice(0, 24)
+      };
+    } catch (e) { goalUniv = null; }
+  }
+  function saveGoalUniv() {
+    try {
+      if (goalUniv) localStorage.setItem(GOAL_UNIV_KEY, JSON.stringify(goalUniv));
+      else localStorage.removeItem(GOAL_UNIV_KEY);
+    } catch (e) { /* 저장 막혀도 화면은 돌아감 */ }
+  }
+  function univWatermarkSize(short) {
+    const n = String(short || '').length;
+    return n <= 4 ? 84 : n <= 6 ? 66 : n <= 9 ? 52 : 42;
+  }
+  function univCrestSVG(u) {
+    const ch = (String(u.short || u.name || 'U').trim().charAt(0) || 'U').toUpperCase();
+    return `<svg viewBox="0 0 64 74" xmlns="http://www.w3.org/2000/svg" focusable="false" aria-hidden="true">
+      <path d="M32 3 L59 12 V35 C59 51 47 63 32 71 C17 63 5 51 5 35 V12 Z" fill="rgba(255,255,255,.07)" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M32 10 L52 17 V35 C52 47 43 57 32 63 C21 57 12 47 12 35 V17 Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2.5"/>
+      <circle cx="32" cy="19" r="2.4" fill="currentColor"/>
+      <text x="32" y="45" text-anchor="middle" font-size="23" font-weight="800" font-family="Georgia, 'Times New Roman', serif" fill="currentColor">${esc(ch)}</text>
+    </svg>`;
+  }
+  function goalUnivRowHTML() {
+    if (!goalUniv) {
+      return `<button type="button" class="bd-goal-btn" data-action="goal-open" data-testid="home-goal-set">
+        <span class="bdg-plus" aria-hidden="true">+</span><span>목표 대학 설정</span>
+      </button>`;
+    }
+    const full = `${goalUniv.name}${goalUniv.dept ? ' ' + goalUniv.dept : ''}`;
+    return `<div class="bd-goal-bar" data-testid="home-goal-bar">
+      <button type="button" class="bdg-main" data-action="goal-open" data-testid="home-goal-change">
+        <span class="bdg-emoji" aria-hidden="true">🎯</span>
+        <span class="bdg-name" data-testid="home-goal-name">${esc(full)}</span>
+        <span class="bdg-change">변경</span>
+      </button>
+      <button type="button" class="bdg-clear" data-action="goal-clear" data-testid="home-goal-clear">설정 해제</button>
+    </div>`;
+  }
+  function goalSheetHTML() {
+    const g = goalSheet || { sel: null, customName: '', dept: '' };
+    const cards = UNIV_PRESETS.map((p) => `<button type="button" class="gs-pick${g.sel === p.id ? ' on' : ''}" data-action="goal-pick" data-id="${p.id}" data-testid="goal-pick-${p.id}" aria-pressed="${g.sel === p.id}">
+        <span class="gs-dot" style="background:${p.color}"></span>
+        <span class="gs-nm">${esc(p.name)}</span>
+        <span class="gs-ab" style="color:${p.color}">${esc(p.short)}</span>
+      </button>`).join('');
+    const customOn = g.sel === 'custom';
+    return `<div class="goal-back" id="goal-back" data-goalback="1" data-testid="goal-back">
+      <div class="goal-sheet" role="dialog" aria-modal="true" aria-label="목표 대학 설정" data-testid="goal-sheet">
+        <div class="gs-head">
+          <div class="gs-headtx"><b class="gs-title">목표 대학 설정</b><span class="gs-sub">고르면 수능 D-day 카드가 그 대학 컬러 배너로 바뀌어요.</span></div>
+          <button type="button" class="gs-x" data-action="goal-close" data-testid="goal-close" aria-label="닫기">✕</button>
+        </div>
+        <div class="gs-grid" role="group" aria-label="대학 선택">
+          ${cards}
+          <button type="button" class="gs-pick gs-custom-pick${customOn ? ' on' : ''}" data-action="goal-pick" data-id="custom" data-testid="goal-pick-custom" aria-pressed="${customOn}">
+            <span class="gs-dot" style="background:${UNIV_DEFAULT_COLOR}"></span>
+            <span class="gs-nm">직접 입력</span>
+            <span class="gs-ab" style="color:${UNIV_DEFAULT_COLOR}">MY UNIV.</span>
+          </button>
+        </div>
+        <div class="gs-custom" data-testid="goal-custom-box"${customOn ? '' : ' hidden'}>
+          <label class="gs-label" for="goal-name-input">대학명</label>
+          <input type="text" id="goal-name-input" class="gs-input" data-testid="goal-name-input" maxlength="24" autocomplete="off" placeholder="예: 한국해양대학교" value="${esc(g.customName || '')}">
+        </div>
+        <div class="gs-dept">
+          <label class="gs-label" for="goal-dept-input">학과·목표 (선택)</label>
+          <input type="text" id="goal-dept-input" class="gs-input" data-testid="goal-dept-input" maxlength="24" autocomplete="off" placeholder="예: 기계공학부" value="${esc(g.dept || '')}">
+        </div>
+        <div class="gs-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-action="goal-close" data-testid="goal-cancel">취소</button>
+          <button type="button" class="btn btn-primary btn-sm" data-action="goal-save" data-testid="goal-save">이 배너로 설정</button>
+        </div>
+      </div>
+    </div>`;
+  }
+  function openGoalSheet() {
+    const isPreset = goalUniv && univById(goalUniv.id);
+    goalSheet = {
+      sel: goalUniv ? (isPreset ? goalUniv.id : 'custom') : null,
+      customName: goalUniv && !isPreset ? goalUniv.name : '',
+      dept: goalUniv ? goalUniv.dept : ''
+    };
+    renderGoalSheet();
+  }
+  function closeGoalSheet() {
+    goalSheet = null;
+    const h = $('#goal-sheet-host');
+    if (h) h.innerHTML = '';
+  }
+  function renderGoalSheet() {
+    if (!goalSheet) return;
+    let host = $('#goal-sheet-host');
+    if (!host) { host = document.createElement('div'); host.id = 'goal-sheet-host'; document.body.appendChild(host); }
+    host.innerHTML = goalSheetHTML();
+  }
+  function saveGoalFromSheet() {
+    if (!goalSheet) return;
+    const deptEl = $('#goal-dept-input');
+    const dept = ((deptEl ? deptEl.value : goalSheet.dept) || '').trim().replace(/\s+/g, ' ').slice(0, 24);
+    if (goalSheet.sel === 'custom') {
+      const nameEl = $('#goal-name-input');
+      const name = ((nameEl ? nameEl.value : goalSheet.customName) || '').trim().replace(/\s+/g, ' ');
+      if (!name) { toast('대학명을 입력해 주세요.'); if (nameEl) nameEl.focus(); return; }
+      goalUniv = { id: 'custom', name: name.slice(0, 24), short: customUnivShort(name), color: UNIV_DEFAULT_COLOR, dept };
+    } else if (goalSheet.sel) {
+      const p = univById(goalSheet.sel);
+      if (!p) { toast('대학을 하나 골라 주세요.'); return; }
+      goalUniv = { id: p.id, name: p.name, short: p.short, color: p.color, dept };
+    } else {
+      toast('대학을 하나 골라 주세요.'); return;
+    }
+    saveGoalUniv();
+    closeGoalSheet();
+    rerender(true);
+    toast('목표 대학 배너를 설정했어요.', 2200);
+  }
   function renderHome() {
     const now = new Date();
     const dd = ddayInfo(now);
@@ -3365,6 +3538,12 @@
     const cp = calendarPosition(now);
     const weekBadge = s ? s.weekLabel : `${cp.quarter} · ${Q_SHORT[cp.quarter]}`;
     const plannerStat = s ? `오늘 ${fmt1(s.totalH)}h · 완료 ${fmt1(s.doneH)}h · ✕${missN}${partN ? ` △${partN}` : ''}` : '오늘 체크리스트 열기';
+    const gu = goalUniv;
+    const heroVars = gu ? ` style="--uv:${esc(gu.color)};--uv-l:${esc(univLighten(gu.color, 0.16))}"` : '';
+    const heroArt = gu ? `<div class="bd-univ-art" aria-hidden="true">
+          <span class="bd-univ-wm" data-testid="home-goal-watermark" style="font-size:${univWatermarkSize(gu.short)}px">${esc(gu.short)}</span>
+          <span class="bd-univ-crest" data-testid="home-goal-crest">${univCrestSVG(gu)}</span>
+        </div>` : '';
 
     let summaryHTML = '';
     if (diagnosed && s) {
@@ -3390,7 +3569,8 @@
 
     $('#main').innerHTML = `
       <div class="home-wrap bento" data-testid="home">
-        <section class="bento-dday" data-testid="home-hero">
+        <section class="bento-dday${gu ? ' has-univ' : ''}" data-testid="home-hero"${heroVars}>
+          ${heroArt}
           <div class="bd-top">
             <span class="home-today" data-testid="home-today">${esc(fullDateText(now))}</span>
             <span class="home-pill">2028 통합형 수능</span>
@@ -3411,6 +3591,7 @@
             </div>
           </div>
         </section>
+        ${goalUnivRowHTML()}
 
         <div class="bento-actions">
           <button type="button" class="bento-tile primary" data-action="go-input" data-testid="home-start">
@@ -3451,11 +3632,12 @@
     const show = ['home', 'weekly', 'mock', 'input'].indexOf(v) >= 0;
     el.hidden = !show;
     if (!show) { el.innerHTML = ''; return; }
+    /* v17 — 하단 탭 순서: 홈 · 플래너 · 진단 · 모고 (모고 ↔ 진단 위치 교체) */
     const items = [
       ['home', '홈', I.logo, 'go-home', 'bottom-nav-home'],
       ['weekly', '플래너', I.cal, 'go-weekly', 'bottom-nav-weekly'],
-      ['mock', '모고', I.chart, 'go-mock', 'bottom-nav-mock'],
-      ['input', '진단', I.insight, 'go-input', 'bottom-nav-input']
+      ['input', '진단', I.insight, 'go-input', 'bottom-nav-input'],
+      ['mock', '모고', I.chart, 'go-mock', 'bottom-nav-mock']
     ];
     el.className = 'bottom-nav no-print';
     el.innerHTML = `<div class="bn-inner">${items.map(([key, label, icon, action, tid]) => `<button type="button" class="bn-item ${v === key ? 'on' : ''}" data-action="${action}" data-testid="${tid}" aria-pressed="${v === key}">${icon.replace('<svg', '<svg class="bn-ico"')}<span>${label}</span></button>`).join('')}</div>`;
@@ -5817,7 +5999,6 @@
   }
   function applyDominoToPlan(plan) {
     if (!plan || plan.track !== 'csat') return plan;
-    if (state.autoCarry === false) return plan;
     const dc = dominoQueues();
     const kinds = {};
     Object.keys(dc.queues).forEach((subj) => { kinds[subj] = dominoKindsFor(dc.queues, subj); });
@@ -5893,7 +6074,7 @@
   }
   /* 주간 상태바용 집계: 이번 주 ✕/△ 수 · 이번 주·다음 주 순연 수 · 전체 ✕/△ 수 */
   function dominoSummary(plan) {
-    const out = { thisWeekMiss: 0, thisWeekPartial: 0, thisWeekShift: 0, nextWeekShift: 0, totalMiss: 0, totalPartial: 0, active: state.autoCarry !== false };
+    const out = { thisWeekMiss: 0, thisWeekPartial: 0, thisWeekShift: 0, nextWeekShift: 0, totalMiss: 0, totalPartial: 0, active: true };
     if (!plan || plan.track !== 'csat' || !DB) return out;
     const dc = dominoQueues();
     const flat = yearFlatWeeks();
@@ -6618,29 +6799,24 @@
     </div>` : '';
 
     const dom = dominoSummary(plan);
-    const carryOn = state.autoCarry !== false;
     const shiftCount = dom.thisWeekMiss + dom.thisWeekPartial;
     const shiftBits = [];
     if (dom.thisWeekMiss) shiftBits.push(`✕ ${dom.thisWeekMiss}건`);
     if (dom.thisWeekPartial) shiftBits.push(`△ ${dom.thisWeekPartial}건`);
-    const carryInfo = shiftCount > 0
-      ? (carryOn ? `이번 주 ${shiftBits.join(' · ')} 순연 중${dom.nextWeekShift > 0 ? ` · 다음 주로 ${dom.nextWeekShift}건 순연` : ''}` : `이번 주 ${shiftBits.join(' · ')} · 자동 반영 꺼짐`)
-      : (dom.thisWeekShift > 0
-        ? (carryOn ? `앞선 ✕·△로 이번 주 ${dom.thisWeekShift}건 순연됨` : '자동 반영 꺼짐')
-        : ((dom.totalMiss + dom.totalPartial > 0 && !carryOn) ? '자동 반영 꺼짐' : '밀린 일정 없음'));
-    const carryBar = `<div class="carry-bar ${carryOn ? 'on' : 'off'}" data-testid="carry-bar">
+    /* v17 — 자동 순연은 항상 켜짐(토글 제거). ✕·△로 순연이 있는 주에만 얇은 상태 칩 + 되돌리기만 보여준다. */
+    let carryInfo = '';
+    if (shiftCount > 0) carryInfo = `${shiftBits.join(' · ')} 순연 중${dom.nextWeekShift > 0 ? ` · 다음 주로 ${dom.nextWeekShift}건 순연` : ''}`;
+    else if (dom.thisWeekShift > 0) carryInfo = `앞선 ✕·△로 이번 주 ${dom.thisWeekShift}건 순연됨`;
+    else if (dom.nextWeekShift > 0) carryInfo = `앞선 ✕·△로 다음 주 ${dom.nextWeekShift}건 순연됨`;
+    const carryBar = carryInfo ? `<div class="carry-bar on carry-slim" data-testid="carry-bar">
       <div class="carry-status">
         <span class="carry-dot"></span>
-        <div class="carry-text">
-          <b>밀린 일정 자동 반영</b>
-          <span class="carry-sub" data-testid="carry-status">${esc(carryInfo)}</span>
-        </div>
+        <span class="carry-sub" data-testid="carry-status">${esc(carryInfo)}</span>
       </div>
       <div class="carry-actions">
-        <button type="button" class="carry-toggle ${carryOn ? 'on' : ''}" role="switch" aria-checked="${carryOn}" data-action="toggle-carry" data-testid="carry-toggle" aria-label="밀린 일정 자동 반영"><span class="switch ${carryOn ? 'on' : ''}"></span></button>
-        <button type="button" class="carry-undo" data-action="carry-undo" data-testid="carry-undo" ${(dom.totalMiss + dom.totalPartial) ? '' : 'disabled'}>되돌리기</button>
+        <button type="button" class="carry-undo" data-action="carry-undo" data-testid="carry-undo">되돌리기</button>
       </div>
-    </div>`;
+    </div>` : '';
 
     const spNow = currentCsat().sp;
     const weekNoNow = (plan.week && plan.week.week) || (state.weekIdx + 1);
@@ -6879,7 +7055,7 @@
     if (mark !== 'half' && p.partial) delete p.partial[id];
     saveProgress();
     rerender(true);
-    if (mark === 'miss' && state.autoCarry !== false) toast('✕ — 못 들은 항목이 다음 과목일부터 한 칸씩 순연됐어요.', 2600);
+    if (mark === 'miss') toast('✕ — 못 들은 항목이 다음 과목일부터 한 칸씩 순연됐어요.', 2600);
   }
   function applyTaskPartial(id, partial) {
     const plan = buildWeekPlan();
@@ -7418,6 +7594,7 @@
     if (keepScroll) window.scrollTo(0, y);
   }
   function render() {
+    if (state.view !== 'home' && goalSheet) closeGoalSheet();
     const stepsMode = state.view === 'steps' || state.view === 'analyzing';
     document.body.classList.toggle('steps-mode', stepsMode);
     document.body.classList.toggle('admin-mode', state.view === 'admin');
@@ -7452,6 +7629,7 @@
 
   function onClick(e) {
     if (e.target && e.target.getAttribute && e.target.getAttribute('data-popback') === '1') { closeTaskPopover(); return; }
+    if (e.target && e.target.getAttribute && e.target.getAttribute('data-goalback') === '1') { closeGoalSheet(); return; }
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     const action = btn.getAttribute('data-action');
@@ -7644,7 +7822,19 @@
       }
       case 'go-home': { state.view = 'home'; saveState(); rerender(false); window.scrollTo(0, 0); break; }
       case 'go-weekly': { openWeeklyDefault(); window.scrollTo(0, 0); break; }
-      case 'toggle-carry': { state.autoCarry = state.autoCarry === false; saveState(); rerender(true); toast(state.autoCarry ? '밀린 일정 자동 반영을 켰어요.' : '밀린 일정 자동 반영을 껐어요. 원래 일정대로 보여요.', 2200); break; }
+      case 'goal-open': { openGoalSheet(); break; }
+      case 'goal-close': { closeGoalSheet(); break; }
+      case 'goal-pick': {
+        if (!goalSheet) break;
+        const curName = $('#goal-name-input'); if (curName) goalSheet.customName = curName.value;
+        const curDept = $('#goal-dept-input'); if (curDept) goalSheet.dept = curDept.value;
+        goalSheet.sel = btn.getAttribute('data-id');
+        renderGoalSheet();
+        if (goalSheet.sel === 'custom') { const inp = $('#goal-name-input'); if (inp) setTimeout(() => inp.focus(), 30); }
+        break;
+      }
+      case 'goal-save': { saveGoalFromSheet(); break; }
+      case 'goal-clear': { goalUniv = null; saveGoalUniv(); rerender(true); toast('목표 대학 설정을 해제했어요.', 2000); break; }
       case 'carry-undo': { const n = carryUndoAll(); rerender(true); toast(n ? `밀린 일정 ${n}건을 원래대로 되돌렸어요.` : '되돌릴 밀린 일정이 없어요.', 2400); break; }
       case 'go-input': { state.view = 'input'; saveState(); rerender(false); window.scrollTo(0, 0); break; }
       case 'go-roadmap': { state.view = 'roadmap'; saveState(); rerender(false); window.scrollTo(0, 0); break; }
@@ -7932,6 +8122,7 @@
 
   function onKey(e) {
     if (e.key === 'Escape' && taskPop) { closeTaskPopover(); return; }
+    if (e.key === 'Escape' && goalSheet) { closeGoalSheet(); return; }
     if (e.key === 'Enter') {
       const tid = e.target && e.target.id;
       if (tid === 'admin-pw-input') { e.preventDefault(); submitAdminPassword(); return; }
@@ -7987,6 +8178,7 @@
     SOURCE_MAP = {};
     (DB.sources || []).forEach((s) => { SOURCE_MAP[s.id] = s; });
     loadState();
+    loadGoalUniv();
     state.chips = normalizeChips(state.chips, state.form);
     if (!state.platformTab || platformsOf(state.form).indexOf(state.platformTab) < 0) state.platformTab = platformsOf(state.form)[0] || null;
     loadProgress();
@@ -8035,7 +8227,7 @@
     }
     // 테스트/디버그용
     window.__curri = {
-      state, computeAllocation, computeAllocationAuto, computeNaesinAlloc, buildWeekPlan, displayedDays, getProgress, platformsOf, platformsText, subjectTimeInfo, findChip, chipForGrade, goStep, teacherListFor, teacherRanking, selectedTeacherOf, teacherPlanFor, applyTeacherSelection, annualScheduleFor, yearFlatWeeks, courseDayTextAt, calendarPosition, calendarWeekInfo, applyCalendarToday, ddayInfo, dominoQueues, dominoKindsFor, dominoSummary, todaySnapshot, annualProgress, studyStreak, weekShiftStatus, quarterEmphasis, startQuarterValue, allocEnsureCustom, applyMockAdjustment, undoMockAdjustment, mockSorted, mockSubjectAnalysis, loadMocks, saveMocks, saveMockRecord, readMockForm, ACCESS_GATE_CONFIG, accessGateNeeded, guardRoute, renderAccessGateModal, closeAccessGateModal, loadProgress, saveProgress, shasum: sha256Hex, DB: () => DB
+      state, computeAllocation, computeAllocationAuto, computeNaesinAlloc, buildWeekPlan, displayedDays, getProgress, platformsOf, platformsText, subjectTimeInfo, findChip, chipForGrade, goStep, teacherListFor, teacherRanking, selectedTeacherOf, teacherPlanFor, applyTeacherSelection, annualScheduleFor, yearFlatWeeks, courseDayTextAt, calendarPosition, calendarWeekInfo, applyCalendarToday, ddayInfo, dominoQueues, dominoKindsFor, dominoSummary, todaySnapshot, annualProgress, studyStreak, weekShiftStatus, quarterEmphasis, startQuarterValue, allocEnsureCustom, applyMockAdjustment, undoMockAdjustment, mockSorted, mockSubjectAnalysis, loadMocks, saveMocks, saveMockRecord, readMockForm, ACCESS_GATE_CONFIG, accessGateNeeded, guardRoute, renderAccessGateModal, closeAccessGateModal, loadProgress, saveProgress, getGoalUniv: () => goalUniv, UNIV_PRESETS, shasum: sha256Hex, DB: () => DB
     };
   }
 

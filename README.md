@@ -654,3 +654,25 @@ Playwright(headless Chromium, 모바일 390×844(touch) + 데스크톱 1280×800
 - `sw.js` **`CACHE = 'curri-shell-v20'`**.
 - 검증: `../study-curriculum-deploy-verify/v16_verify.py` → `v16_verify_report.json` (로컬 PASS), `v16_verify.py live` → `v16_live_verify_report.json` (라이브 PASS).
 - v16 검증 스크린샷: `live_v16_weekly_mobile.png` (390px 주간 체크리스트 — 상단 뒤로가기 없음 · 중복 `진단으로` 없음 · 제목 온전히 표시 · 하단 탭) 외 `v16_local_*`·`live_v16_*`.
+
+## v17 — 밀린 일정 자동 반영 고정(토글 제거) · 하단 탭 순서 교체 · 목표 대학 컬러 배너 (2026-12-25)
+
+### 1) 밀린 일정 자동 반영 — 토글 제거 · 항상 켜짐
+- 주간 체크리스트의 `밀린 일정 자동 반영` 토글 스위치를 없앴습니다. ✕(못 들음)·△(일부 완료) 순연은 항상 자동으로 켜져 있습니다.
+- 예전에 토글을 꺼 둔 브라우저에 남아 있는 `curri_state_v1.autoCarry:false` 값은 읽지 않고, 다음 저장 때 저장본에서 지웁니다(`state.autoCarry` 제거 · `applyDominoToPlan` 가드 제거 · `loadState`에서 레거시 `autoCarry` 키 정리).
+- 밀린 일정이 없을 때는 상태 바를 아예 그리지 않아 오늘 할 일 목록이 바로 올라옵니다.
+- ✕·△로 순연이 있는 주에만 얇은 상태 칩(`✕ 1건 순연 중 · 다음 주로 6건 순연`, `△ 1건 순연 중`, `앞선 ✕·△로 이번 주 N건 순연됨`)과 `되돌리기` 버튼만 표시합니다(토글 스위치 없음).
+
+### 2) 하단 탭 순서 — `홈 · 플래너 · 진단 · 모고`
+- 하단 네비게이션 바의 `모고` · `진단` 위치를 바꿔 **`홈 · 플래너 · 진단 · 모고`** 순서로 표시합니다(`renderBottomNav()` items 순서). `data-testid`(`bottom-nav-input` / `bottom-nav-mock`)·활성 표시(`.on`)·`aria-pressed`는 각 탭을 따라갑니다.
+
+### 3) 목표 대학 설정 — 메인 홈 D-day 컬러 배너
+- 메인 홈 D-day 카드 바로 아래 `+ 목표 대학 설정` 버튼 → 대학 선택 바텀시트(좁은 화면)/모달(720px 이상).
+- 프리셋 17개(서울대·연세대·고려대·KAIST·POSTECH·서강대·성균관대·한양대·중앙대·경희대·한국외국어대·서울시립대·건국대·동국대·부산대·경북대·이화여대) + `직접 입력`(대학명·선택 학과).
+- 설정하면 D-day 카드가 대학 컬러 그라데이션 배너로 바뀌고, 자체 제작 SVG 실드 크레스트 + 교명 워터마크(`SNU`, `YONSEI`, `KOREA UNIV.` …)가 저불투명도로 깔리며 글자는 흰색으로 전환됩니다. 외부 이미지·로고 hotlink 없음.
+- 설정 시 카드 아래 `🎯 서울대학교 기계공학부 · 변경` + `설정 해제`, `localStorage` `curri_goal_univ_v1`에 저장(새로고침 유지). 미설정 시 기존 화이트/블루 벤토 카드 그대로.
+
+### 4) 캐시 · 검증
+- `sw.js` **`CACHE = 'curri-shell-v21'`**.
+- 검증: `../study-curriculum-deploy-verify/v17_verify.py` → `v17_verify_report.json` (로컬 PASS), `v17_verify.py live` → `v17_live_verify_report.json` (라이브 PASS).
+- v17 검증 스크린샷: `live_v17_weekly_clean_mobile.png`, `live_v17_weekly_carryover_mobile.png`, `live_v17_home_univ_banner_mobile.png`, `live_v17_home_univ_picker_mobile.png` 외 `v17_local_*`·`live_v17_*`.

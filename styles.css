@@ -1927,11 +1927,6 @@ button.wdb-back { border: 1px dashed var(--blue-line); cursor: pointer; font-fam
 .carry-sub { font-size: 10.5px; font-weight: 700; color: var(--blue-dark); line-height: 1.3; }
 .carry-bar.off .carry-sub { color: var(--sub); }
 .carry-actions { display: flex; align-items: center; gap: 6px; flex: none; }
-.carry-toggle { border: 0; background: transparent; padding: 2px; display: grid; place-items: center; }
-.carry-toggle .switch { width: 38px; height: 22px; }
-.carry-toggle .switch::after { width: 16px; height: 16px; }
-.carry-toggle .switch.on { background: var(--blue); }
-.carry-toggle .switch.on::after { transform: translateX(16px); }
 .carry-undo { border: 1px solid var(--line); background: #fff; color: var(--text-2); font-size: 11px; font-weight: 800; padding: 5px 9px; border-radius: 9px; white-space: nowrap; }
 .carry-undo:hover:not(:disabled) { border-color: var(--blue-line); color: var(--blue-dark); }
 .carry-undo:disabled { opacity: .45; cursor: default; }
@@ -2333,3 +2328,67 @@ button.wdb-back { border: 1px dashed var(--blue-line); cursor: pointer; font-fam
   .bn-item { min-height: 56px; font-size: 12px; }
   .bn-item .bn-ico { width: 23px; height: 23px; }
 }
+
+/* =========================================================
+   v17 — 자동 순연 항상 켜짐 · 자동 반영 토글 제거
+   - 토글 스위치 삭제, 밀린 일정(✕·△)으로 순연이 있을 때만 얇은 상태 칩 + 되돌리기
+   - 밀린 일정이 없으면 상태 바 자체를 렌더링하지 않아 오늘 목록이 바로 올라온다
+   ========================================================= */
+.carry-bar.carry-slim { padding: 7px 9px 7px 12px; border-radius: 12px; margin-bottom: 8px; gap: 8px; }
+.carry-bar.carry-slim .carry-dot { width: 7px; height: 7px; }
+.carry-bar.carry-slim .carry-sub { font-size: 11.5px; font-weight: 800; color: var(--blue-dark); line-height: 1.35; word-break: keep-all; }
+.carry-bar.carry-slim .carry-undo { padding: 5px 10px; }
+
+/* ---------- v17 목표 대학 설정: D-day 컬러 배너 + 대학 선택 시트 ---------- */
+.bd-goal-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; border-radius: 14px; border: 1.5px dashed var(--blue-line); background: #F8FAFF; color: var(--blue-dark); font-size: 12.5px; font-weight: 800; letter-spacing: -.01em; cursor: pointer; }
+.bd-goal-btn:hover { border-color: var(--blue); background: var(--blue-weak); }
+.bdg-plus { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--blue); color: #fff; font-size: 13px; line-height: 1; font-weight: 800; }
+
+.bd-goal-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 5px 8px 5px 11px; box-shadow: var(--shadow); }
+.bdg-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; border: 0; background: transparent; padding: 5px 0; text-align: left; color: var(--text); cursor: pointer; }
+.bdg-emoji { font-size: 14px; flex: none; }
+.bdg-name { font-size: 13px; font-weight: 800; letter-spacing: -.02em; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bdg-change { flex: none; font-size: 10.5px; font-weight: 800; color: var(--blue-dark); background: var(--blue-weak); border-radius: 999px; padding: 3px 8px; }
+.bdg-clear { flex: none; border: 0; background: transparent; color: var(--sub); font-size: 11px; font-weight: 700; padding: 8px 6px; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+.bento-dday.has-univ { position: relative; overflow: hidden; background: linear-gradient(135deg, var(--uv, #0F0F70) 0%, var(--uv-l, #2C2C8E) 100%); border-color: rgba(255, 255, 255, .16); box-shadow: 0 14px 30px rgba(15, 23, 42, .18); }
+.bento-dday > * { position: relative; z-index: 1; }
+.bento-dday .bd-univ-art { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; border-radius: inherit; }
+.bd-univ-wm { position: absolute; left: 4px; bottom: -26px; font-weight: 900; letter-spacing: -.05em; line-height: .9; color: rgba(255, 255, 255, .14); white-space: nowrap; font-family: Georgia, 'Times New Roman', serif; }
+.bd-univ-crest { position: absolute; right: 18px; top: 42px; width: 52px; height: 60px; color: rgba(255, 255, 255, .24); }
+.bd-univ-crest svg { width: 100%; height: 100%; display: block; }
+.bento-dday.has-univ .home-today { color: rgba(255, 255, 255, .86); }
+.bento-dday.has-univ .home-pill { background: rgba(255, 255, 255, .18); color: #fff; }
+.bento-dday.has-univ .bd-k { color: rgba(255, 255, 255, .82); }
+.bento-dday.has-univ .bd-date { color: #fff; }
+.bento-dday.has-univ .home-dday-num { color: #fff; }
+.bento-dday.has-univ .bd-bottom { border-top-color: rgba(255, 255, 255, .28); }
+.bento-dday.has-univ .bd-weekpill { background: rgba(255, 255, 255, .2); color: #fff; }
+.bento-dday.has-univ .bd-annual-head { color: rgba(255, 255, 255, .86); }
+.bento-dday.has-univ .bd-annual-head b { color: #fff; }
+.bento-dday.has-univ .bd-annual-bar { background: rgba(255, 255, 255, .24); }
+.bento-dday.has-univ .bd-annual-bar i { background: #fff; }
+.bento-dday.has-univ .bd-annual-sub { color: rgba(255, 255, 255, .88); }
+
+/* 목표 대학 선택 바텀시트(모바일) / 모달(넓은 화면) */
+.goal-back { position: fixed; inset: 0; z-index: 150; background: rgba(15, 23, 42, .48); display: flex; align-items: flex-end; justify-content: center; }
+@media (min-width: 720px) { .goal-back { align-items: center; padding: 20px; } }
+.goal-sheet { width: 100%; max-width: 560px; max-height: 88vh; overflow-y: auto; background: #fff; border-radius: 22px 22px 0 0; padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); box-shadow: 0 -16px 50px rgba(15, 23, 42, .26); box-sizing: border-box; }
+@media (min-width: 720px) { .goal-sheet { border-radius: 22px; padding-bottom: 18px; } }
+.gs-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.gs-headtx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.gs-title { font-size: 16px; font-weight: 800; letter-spacing: -.02em; color: var(--text); }
+.gs-sub { font-size: 11.5px; font-weight: 600; color: var(--sub); line-height: 1.4; word-break: keep-all; }
+.gs-x { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--line-2); color: var(--text-2); font-size: 13px; font-weight: 800; display: grid; place-items: center; cursor: pointer; }
+.gs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 12px; }
+.gs-pick { display: flex; align-items: center; gap: 7px; border: 1.5px solid var(--line); background: #fff; border-radius: 12px; padding: 8px 9px; text-align: left; min-width: 0; min-height: 44px; cursor: pointer; }
+.gs-pick.on { border-color: var(--blue); background: var(--blue-weak); box-shadow: 0 0 0 1px var(--blue) inset; }
+.gs-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.gs-nm { font-size: 12px; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+.gs-ab { font-size: 8.5px; font-weight: 900; letter-spacing: -.01em; white-space: nowrap; flex: none; opacity: .85; }
+.gs-custom[hidden] { display: none; }
+.gs-label { display: block; margin: 10px 0 4px; font-size: 11px; font-weight: 800; color: var(--sub); }
+.gs-input { width: 100%; box-sizing: border-box; border: 1.5px solid var(--line); border-radius: 11px; padding: 10px 11px; font-size: 13.5px; font-weight: 700; color: var(--text); background: #fff; font-family: inherit; }
+.gs-input:focus { outline: none; border-color: var(--blue); }
+.gs-actions { display: flex; gap: 8px; margin-top: 14px; }
+.gs-actions .btn { flex: 1; justify-content: center; }
